@@ -730,8 +730,8 @@ function trifectaSection(r) {
       <thead><tr><th class="r">順位</th><th>組み合わせ</th><th class="r">確率</th><th class="r">オッズ</th><th class="r">期待値</th><th></th></tr></thead>
       <tbody>${rows}</tbody></table></div>`;
   };
-  const tokusen = has("tokusen"), honsen = has("honsen"), hirome = has("hirome");
-  const std = tableOf(r.trifecta, (c) => badge(tokusen, "特選", "gold", c) + badge(honsen, "本線", "blue", c) + badge(hirome, "的中重視", "", c));
+  const tokusen = has("tokusen"), honsen = has("honsen");     // 的中重視は上位の組がほぼ必ず入るので印を出さない
+  const std = tableOf(r.trifecta, (c) => badge(tokusen, "特選", "gold", c) + badge(honsen, "本線", "blue", c));
   const note = `<div class="faint small">オッズは締切前に最後に取ったもの。期待値 = 確率 × オッズ。組み合わせの横の印はAIの買い目、◎ は的中、× は外れ。</div>`;
   if (!r.trifecta_market) return `<h2>3連単の上位10</h2>${std}${note}`;
   const market = has("market"), s30 = has("market_set30"), evs = has("market_evstar"), ana = has("ana");
