@@ -926,8 +926,8 @@ async function pageStats() {
   const ids = index.stats_files || [];
   if (!ids.length) return showEmpty(main);
   const files = await Promise.all(ids.map((id) => getJSON(`data/stats/${id}.json`)
-    .then((f) => (["fun", "fun_monthly", "rules"].includes(id) ? dropRetired(f) : f)).catch(() => null)));
-  const FUN_IDS = new Set(["fun", "fun_monthly", "rules"]);
+    .then((f) => (["fun", "fun_daily", "fun_monthly", "rules"].includes(id) ? dropRetired(f) : f)).catch(() => null)));
+  const FUN_IDS = new Set(["fun", "fun_daily", "fun_monthly", "rules"]);
   let html = `<h1>成績</h1>`, lastGroup = null;
   files.forEach((f, i) => {
     if (!f) return;
@@ -959,11 +959,11 @@ function statsBlock(f, isSummary, isFun = false) {
       <li><b>確定オッズでの試算</b>（2025年・2026年1〜7月）: 締切後に決まるオッズで計算した過去の検証。実際にはこのオッズでは買えないので、有利に出ている。</li>
       <li><b>締切前オッズでの実績</b>（このサイトの picks）: 締切前に最後に取ったオッズで判定した、実際に買える時点の記録。上の2行とは別の数字。</li>
     </ul>` : "";
-  const table = isSummary ? summaryCards(f) : isFun ? funCards(f) : statsTable(f);
-  const charts = (f.charts || []).map((c) => (c.unit === "yen" ? barChart(f, c) : lineChart(f, c))).join("");
+  const table = isSummary ? summaryCards(f) : isFun ? funCards(f) : f.id === "fun_daily" ? "" : statsTable(f);   // 日付ごとの資金はグラフだけ
+  const charts = (f.charts || []).map((c) => (c.unit === "yen" ? (c.type === "line" ? yenLineChart(f, c) : barChart(f, c)) : lineChart(f, c))).join("");
   const findings = "";                                       // 「読み取れたこと」は出さない (2026-11-15)
   const sup = (f.superseded || []).map((x) => `<div class="superseded"><b>訂正</b> ${esc(x)}</div>`).join("");
-  return `<details class="stats-block" id="${esc(f.id)}"${isSummary || isFun || f.id === "fun_monthly" ? " open" : ""}>
+  return `<details class="stats-block" id="${esc(f.id)}"${isSummary || isFun || f.id === "fun_monthly" || f.id === "fun_daily" ? " open" : ""}>
     <summary>${esc(f.title)}</summary>
     ${meta}${kinds}${table}${charts}${findings}${sup}
   </details>`;
@@ -1068,6 +1068,41 @@ function lineChart(f, c) {
   const legend = c.y.map((k, j) => `<span><i style="background:${colors[j % colors.length]}"></i>${esc(label(k))}</span>`).join("");
   return `<h3>${esc(c.title)}</h3>
     <svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(c.title)}">${grid}${xl}${lines}</svg>
+    <div class="legend">${legend}</div>`;
+}
+
+/** 折れ線 (円。累計の収支など)。0 の線を引く。x の目盛りは間引く。y は系列の key (列の label を凡例に使う) */
+function yenLineChart(f, c) {
+  const colors = ["#bf8700", "#cf222e", "#0969da", "#8250df", "#1a7f37", "#6e7781"];
+  const label = (k) => (f.columns.find((x) => x.key === k) || {}).label || k;
+  const xs = f.rows.map((r) => String(r[c.x]));
+  const series = c.y.map((k) => f.rows.map((r) => r[k]));
+  const all = series.flat().filter(isNum);
+  if (!all.length) return "";
+  const W = 360, H = 240, L = 58, R = 12, T = 10, B = 24;
+  let hi = Math.max(0, ...all), lo = Math.min(0, ...all);
+  const pad = (hi - lo) * 0.06 || 1000;
+  hi += pad; lo -= pad;
+  const X = (i) => L + (xs.length === 1 ? (W - L - R) / 2 : (i * (W - L - R)) / (xs.length - 1));
+  const Y = (v) => T + ((hi - v) * (H - T - B)) / (hi - lo);
+  const ticks = 4;
+  const grid = Array.from({ length: ticks + 1 }, (_, i) => lo + ((hi - lo) * i) / ticks)
+    .map((v) => `<line class="grid" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${yenSigned(Math.round(v / 1000) * 1000)}</text>`).join("");
+  const step = Math.max(1, Math.ceil(xs.length / 6));
+  const lastTick = Math.floor((xs.length - 1) / step) * step;            // 最後の日付は、直前の目盛りと重ならないときだけ出す
+  const showX = (i) => i % step === 0 || (i === xs.length - 1 && i - lastTick >= step / 2);
+  const xl = xs.map((x, i) => (showX(i) ? `<text x="${X(i)}" y="${H - 8}" text-anchor="middle">${esc(x)}</text>` : "")).join("");
+  const lines = series.map((s, j) => {
+    const pts = s.map((v, i) => (isNum(v) ? `${X(i)},${Y(v)}` : null)).filter(Boolean).join(" ");
+    const last = s.length - 1;
+    return `<polyline points="${pts}" fill="none" stroke="${colors[j % colors.length]}" stroke-width="2"><title>${esc(label(c.y[j]))}: ${yenSigned(s[last])}</title></polyline>`;
+  }).join("");
+  const legend = c.y.map((k, j) => {
+    const v = series[j][series[j].length - 1];
+    return `<span><i style="background:${colors[j % colors.length]}"></i>${esc(label(k))} <b class="num ${v > 0 ? "pos" : v < 0 ? "neg" : ""}">${yenSigned(v)}</b></span>`;
+  }).join("");
+  return `<h3>${esc(c.title)}</h3>
+    <svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(c.title)}">${grid}<line class="axis" x1="${L}" x2="${W - R}" y1="${Y(0)}" y2="${Y(0)}"/>${lines}${xl}</svg>
     <div class="legend">${legend}</div>`;
 }
 
