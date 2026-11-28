@@ -8,7 +8,7 @@ const GROUPS = [
   { id: "fun", title: "AIの買い目", note: "確率と展開で選ぶ買い方" },
 ];
 const ruleId = (r) => r;
-const MAIN_RULE = "market";       // 一覧の「買」・ホームの市場基準の欄に使うルール (predict/picks.py の MAIN_RULE。2026-11-28 までは picks)
+const MAIN_RULE = "market_evstar";   // 一覧の「買」・上のほうで強調する買い方 = picks (predict/picks.py の MAIN_RULE。11-29 に一度 EV、11-28 までは旧 picks)
 // 記録をやめた買い方。古い JSON に残っていても表示・集計しない (picks・対抗・R1・1%以上は 2026-11-28 まで。データは消していない)
 const HIDDEN_RULES = new Set(["market_mid", "market_wide", "taiko_suji", "market_6_20", "picks", "taiko", "market_r1"]);
 // 買い方の表示名と1行の説明 (2026-11-29 に名前を変えた。id と条件は同じ)。過去の日の JSON も、この名前・説明で出す
@@ -23,7 +23,7 @@ const RULE_INFO = {
 };
 const RULE_LABELS = Object.fromEntries(Object.entries(RULE_INFO).map(([k, v]) => [k, v.label]));
 const ruleName = (id) => RULE_LABELS[id] || id;
-const RULE_ORDER = ["tokusen", "honsen", "market_evstar", "market", "market_set30", "hirome", "ana"];   // 表示の並び (過去の日の JSON もこの順)
+const RULE_ORDER = ["tokusen", "market_evstar", "honsen", "market", "market_set30", "hirome", "ana"];   // 表示の並び (過去の日の JSON もこの順)
 const HOME_ORDER = RULE_ORDER.slice(1);   // ホームの欄の並び (特選は買い目がある日だけ一番上)
 const rank = (id) => (RULE_ORDER.includes(id) ? RULE_ORDER.indexOf(id) : 99);
 const shownRules = (rules) => (rules || []).filter((x) => !HIDDEN_RULES.has(x.id))
@@ -344,7 +344,7 @@ async function pageRaces() {
         <summary>
           <span class="vname">${esc(name)}</span>
           <span class="vmeta muted small">${rs.length}R${isToday ? `・締切前 ${open.length}` : ""}${open.length ? `・次 <b class="num">${hhmm(open[0].close_at)}</b>` : ""}</span>
-          <span class="vbadges">${nTk ? `<span class="badge pick gold" title="特選のレース">特選 ${nTk}</span>` : ""}${nPicks ? `<span class="badge pick" title="EV の点数">EV ${nPicks}</span>` : ""}${nHs ? `<span class="badge pick blue" title="本線のレース">本線 ${nHs}</span>` : ""}</span>
+          <span class="vbadges">${nTk ? `<span class="badge pick gold" title="特選のレース">特選 ${nTk}</span>` : ""}${nPicks ? `<span class="badge pick" title="picks の点数">picks ${nPicks}</span>` : ""}${nHs ? `<span class="badge pick blue" title="本線のレース">本線 ${nHs}</span>` : ""}</span>
         </summary>
         ${rs.map((r) => raceRow(r, true)).join("")}
       </details>`;
@@ -440,8 +440,8 @@ function daySummary(races, isToday, isOpen, rules, plOpen = true) {
     <div><span class="muted">予想済み</span> <b class="num">${predicted}</b> / ${races.length}</div>
     ${next ? `<div><span class="muted">次の締切</span> <a href="race.html?id=${encodeURIComponent(next.race_id)}&date=${dateFromRaceId(next.race_id)}">${esc(next.venue_name)} ${next.race_no}R <b class="num">${hhmm(next.close_at)}</b></a></div>` : ""}
     ${raceLine("gold", "特選", byRace("tokusen"))}
+    <div class="ds-line"><span class="badge pick">picks</span> <b class="num">${pk.count}</b>点${pk.done ? `（結果 ${pk.done}点・的中 <b class="num">${pk.hits}</b>${roiOf(pk)}）` : ""}</div>
     ${raceLine("blue", "本線", byRace("honsen"))}
-    <div class="ds-line"><span class="badge pick">EV</span> <b class="num">${pk.count}</b>点${pk.done ? `（結果 ${pk.done}点・的中 <b class="num">${pk.hits}</b>${roiOf(pk)}）` : ""}</div>
   </div>${plTable}`;
 }
 
@@ -453,8 +453,8 @@ function raceRow(r, inGroup = false, extra = "") {
   const tk = r.picks_by_rule?.tokusen;                    // 特選は金色
   const hs = r.picks_by_rule?.honsen;                     // 本線は青
   const pickBadge = (tk?.count ? `<span class="badge pick gold" title="特選">特選${mark(tk)}</span>` : "")
-    + (hs?.count ? `<span class="badge pick blue" title="本線">本線${mark(hs)}</span>` : "")
-    + (pk.count ? `<span class="badge pick" title="EV">EV${mark(pk)}</span>` : "");
+    + (pk.count ? `<span class="badge pick" title="picks">picks${mark(pk)}</span>` : "")
+    + (hs?.count ? `<span class="badge pick blue" title="本線">本線${mark(hs)}</span>` : "");
   const tf = r.top_flag, tt = r.top_trifecta;
   const fav = (r.entries || []).filter((e) => isNum(e.p_win)).sort((a, b) => b.p_win - a.p_win)[0];
   const line2 = tf || tt || fav ? `<div class="l2">
