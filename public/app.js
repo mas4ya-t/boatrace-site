@@ -15,7 +15,7 @@ const HIDDEN_RULES = new Set(["market_mid", "market_wide", "taiko_suji", "market
 const RULE_INFO = {
   tokusen: { label: "特選", desc: "めったに出ない。標準モデルで来やすい上位2点だけで確率の合計が50%に届くレースだけに出す。" },
   honsen: { label: "本線", desc: "来やすい順に4点まで。確率の合計が45%に届くレースで出す。" },
-  hirome: { label: "的中重視", desc: "12点まで広げて押さえる。本線が出ないレースにも出る。" },
+  hirome: { label: "的中重視", desc: "来やすい順に、確率の合計が50%に届くまで買う。¥3,000 を払戻がそろうように配分。" },
   ana: { label: "穴", desc: "100〜300倍で、オッズの割に来やすい組。" },
   market: { label: "市場基準", desc: "締切前（ふつう1分前）のオッズの割に、来やすい組（期待値 > 1、確率1%以上）。" },
   market_set30: { label: "市場基準・絞り", desc: "市場基準と同じ確率で、期待値の高い順に合計30%まで集めた組を、まとめた期待値が1を超えるレースだけ全部買う。" },
@@ -161,7 +161,7 @@ async function pageHome() {
 
   const section = (title, sub, body, link = "") =>
     `<section class="home-sec"><h2>${title}${sub ? ` <span class="muted small">${sub}</span>` : ""}</h2>${body}${link}</section>`;
-  // ホームの「AIの成績」: 特選と HOME_ORDER の買い方 (stats/fun.json の行の id。的中重視は金額を変えた前後の2行)
+  // ホームの「AIの成績」: 特選と HOME_ORDER の買い方 (stats/fun.json の行の id)
   const homeIds = new Set(["tokusen", ...HOME_ORDER]);
   const homeRows = (fun?.rows || []).filter((r) => r.id && homeIds.has(r.id.replace(/_std$/, "")));
   // 買い方ごとの欄: その日に買ったレース数・的中したレース (払戻の多い順に5つまで)
