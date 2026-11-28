@@ -8,20 +8,32 @@ const GROUPS = [
   { id: "fun", title: "AIの買い目", note: "確率と展開で選ぶ買い方" },
 ];
 const ruleId = (r) => r;
-const MAIN_RULE = "picks";        // 一覧の「買」・ホームの「今日の picks の的中」に使うルール (predict/picks.py の MAIN_RULE)
-// 記録をやめた買い方 (2026-11-25 まで、market_6_20 は 2026-11-26 まで)。サイトの記録から消した。古い JSON が残っていても表示・集計しない
-const HIDDEN_RULES = new Set(["market_mid", "market_wide", "taiko_suji", "market_6_20"]);
-// 表示名を変えた買い方 (過去の日の JSON の pick_rules も新しい名前で出す)。market_6_20 は 2026-11-25 まで「市場基準・6〜20番人気」
-const RULE_LABELS = { market_6_20: "市場基準・中穴" };
+const MAIN_RULE = "market";       // 一覧の「買」・ホームの伏流の欄に使うルール (predict/picks.py の MAIN_RULE。2026-11-28 までは picks)
+// 記録をやめた買い方。古い JSON に残っていても表示・集計しない (picks・対抗・R1・1%以上は 2026-11-28 まで。データは消していない)
+const HIDDEN_RULES = new Set(["market_mid", "market_wide", "taiko_suji", "market_6_20", "picks", "taiko", "market_r1"]);
+// 買い方の表示名と1行の説明 (2026-11-29 に名前を変えた。id と条件は同じ)。過去の日の JSON も、この名前・説明で出す
+const RULE_INFO = {
+  tokusen: { label: "名水", desc: "めったに出ない。標準モデルで来やすい上位2点だけで確率の合計が50%に届くレースだけに出す。" },
+  honsen: { label: "本流", desc: "来やすい順に4点まで。確率の合計が45%に届くレースで出す。" },
+  hirome: { label: "満潮", desc: "12点まで広げて押さえる。本流が出ないレースにも出る。" },
+  ana: { label: "荒波", desc: "100〜300倍で、オッズの割に来やすい組。" },
+  market: { label: "伏流", desc: "締切前（ふつう1分前）のオッズの割に、来やすい組（期待値 > 1、確率1%以上）。" },
+  market_set30: { label: "湧水", desc: "伏流と同じ確率で、期待値の高い順に合計30%まで集めた組を、まとめた期待値が1を超えるレースだけ全部買う。" },
+  market_evstar: { label: "底流", desc: "締切までのオッズの値下がりを差し引いても、期待値が1を超える組（確率1%以上）。" },
+};
+const RULE_LABELS = Object.fromEntries(Object.entries(RULE_INFO).map(([k, v]) => [k, v.label]));
+const ruleName = (id) => RULE_LABELS[id] || id;
+const HOME_ORDER = ["honsen", "hirome", "ana", "market", "market_set30", "market_evstar"];   // ホームの欄の並び (名水は買い目がある日だけ一番上)
 const shownRules = (rules) => (rules || []).filter((x) => !HIDDEN_RULES.has(x.id))
-  .map((x) => (RULE_LABELS[x.id] ? { ...x, label: RULE_LABELS[x.id] } : x));
-// id の無い古い stats/fun.json・rules.json 用 (表示名で外す)。古い「市場基準・中穴」は 11〜20番人気 (market_mid) の方
-const HIDDEN_LABELS = new Set(["市場基準・中穴", "市場基準・1着流し", "対抗・筋"]);
-const OLD_RULE_LABELS = { "市場基準・6〜20番人気": "市場基準・中穴" };
+  .map((x) => (RULE_INFO[x.id] ? { ...x, label: RULE_INFO[x.id].label, description: RULE_INFO[x.id].desc } : x));
+// id の無い古い stats/fun.json・rules.json 用 (表示名で外す・新しい名前に読み替える)
+const HIDDEN_LABELS = new Set(["市場基準・中穴", "市場基準・1着流し", "対抗・筋", "picks", "対抗", "R1・1%以上"]);
+const OLD_RULE_LABELS = { "特選": "名水", "本線": "本流", "的中重視": "満潮", "穴": "荒波", "市場基準": "伏流", "市場基準・合計30%": "湧水",
+  "市場基準・EV*3": "底流", "市場基準・EV*": "底流" };
 // 成績 (stats/fun.json・fun_monthly.json・rules.json) から、記録をやめた買い方の行・列を外す
 const dropRetired = (f) => (f ? {
   ...f,
-  rows: (f.rows || []).filter((r) => (r.id ? !HIDDEN_RULES.has(r.id) : !HIDDEN_LABELS.has(r.rule)))
+  rows: (f.rows || []).filter((r) => (r.id ? !HIDDEN_RULES.has(r.id) && !HIDDEN_LABELS.has(r.rule) : !HIDDEN_LABELS.has(r.rule)))
     .map((r) => (r.rule in OLD_RULE_LABELS ? { ...r, rule: OLD_RULE_LABELS[r.rule] } : r)),
   columns: (f.columns || []).filter((c) => !HIDDEN_RULES.has(c.key))
     .map((c) => (RULE_LABELS[c.key] ? { ...c, label: RULE_LABELS[c.key] } : c)),
@@ -124,7 +136,7 @@ async function pageHome() {
   const open = isToday ? races.filter(isOpen) : [];
 
   const soon = open.slice(0, 3);
-  // 特選・本線: その日の対象レースと買い目・結果 (詳細 JSON の race.picks)
+  // 名水: その日の対象レースと買い目・結果 (詳細 JSON の race.picks)
   const ruleRows = async (rule, onlyHits = false) => {
     const rs = races.filter((r) => (r.picks_by_rule?.[rule]?.count || 0) > 0 && (!onlyHits || r.picks_by_rule[rule].hits));
     const det = await Promise.all(rs.map((r) => getJSON(`data/${r.detail}`).catch(() => null)));
@@ -137,25 +149,31 @@ async function pageHome() {
       return raceRow(r, false, `<div class="l3 pick-won">${combos || `<span class="muted">${v.count}点・${yen(v.stake)}</span>`}${result}</div>`);
     }).join("");
   };
-  const [tokRows, honRows] = await Promise.all([ruleRows("tokusen"), ruleRows("honsen", true)]);
-  // 当たった買い方と払戻 (一覧の picks_by_rule)。picks = MAIN_RULE (一覧の「買」)、いろいろな的中 = 予想の3連単1位 + ほかの買い方
-  const rules = shownRules(day?.pick_rules) || [];
-  const label = Object.fromEntries(rules.map((x) => [x.id, x.label]));
-  const hitsOf = (r, keep) => Object.entries(r.picks_by_rule || {}).filter(([id, v]) => v.hits && keep(id))
-    .map(([id, v]) => ({ name: label[id] || id, payout: v.payout || 0 }));
+  const tokRows = await ruleRows("tokusen");
+  // 当たった買い方と払戻 (一覧の picks_by_rule)。買い方ごとの欄 (HOME_ORDER) と、予想の3連単1位の的中
+  const hitsOf = (r, keep) => Object.entries(r.picks_by_rule || {}).filter(([id, v]) => v.hits && keep(id) && !HIDDEN_RULES.has(id))
+    .map(([id, v]) => ({ name: ruleName(id), payout: v.payout || 0 }));
   const collect = (fn) => races.map((r) => ({ r, won: fn(r) })).filter((x) => x.won.length)
     .map((x) => ({ ...x, payout: x.won.reduce((a, w) => a + w.payout, 0) })).sort((a, b) => b.payout - a.payout);
-  const pickHits = collect((r) => hitsOf(r, (id) => id === MAIN_RULE));
-  const allHits = collect((r) => [
-    ...(r.top_trifecta?.hit && r.result ? [{ name: `予想1位 ${r.top_trifecta.combo}`, payout: r.result.payout || 0 }] : []),
-    ...hitsOf(r, (id) => id !== MAIN_RULE && id !== "honsen")]);   // picks・本線は自分の欄に出す
+  const topHits = collect((r) => (r.top_trifecta?.hit && r.result ? [{ name: `予想1位 ${r.top_trifecta.combo}`, payout: r.result.payout || 0 }] : []));
   const wonRows = (list) => list.slice(0, 5).map(({ r, won }) => raceRow(r, false,
     `<div class="l3 pick-won">${won.map((w) => `<span class="mark hit">◎ ${esc(w.name)} ${yen(w.payout)}</span>`).join("")}</div>`)).join("");
 
   const section = (title, sub, body, link = "") =>
     `<section class="home-sec"><h2>${title}${sub ? ` <span class="muted small">${sub}</span>` : ""}</h2>${body}${link}</section>`;
-  const HOME_RULES = ["特選", "picks", "本線", "的中重視", "市場基準"];       // ホームの「AIの成績」に出す買い方 (stats/fun.json の rule = 表示名)
-  const homeRows = (fun?.rows || []).filter((r) => HOME_RULES.includes(r.rule));
+  // ホームの「AIの成績」: 名水と HOME_ORDER の買い方 (stats/fun.json の行の id。満潮は金額を変えた前後の2行)
+  const homeIds = new Set(["tokusen", ...HOME_ORDER]);
+  const homeRows = (fun?.rows || []).filter((r) => r.id && homeIds.has(r.id.replace(/_std$/, "")));
+  // 買い方ごとの欄: その日に買ったレース数・的中したレース (払戻の多い順に5つまで)
+  const ruleSection = (id) => {
+    const bought = races.filter((r) => (r.picks_by_rule?.[id]?.count || 0) > 0).length;
+    const won = collect((r) => hitsOf(r, (x) => x === id));
+    const sub = `${esc(RULE_INFO[id].desc)}${bought ? `・${isToday ? "今日" : "この日"} ${bought}レース` : ""}`;
+    return section(ruleName(id), sub,
+      won.length ? wonRows(won) : `<div class="empty">${bought ? "まだ的中はありません" : `${isToday ? "今日" : "この日"}は買い目がありません`}</div>`,
+      won.length > 5 ? `<a class="more" href="races.html?date=${date}&view=hits&rule=${id}">的中したレースをすべて見る</a>`
+        : bought ? `<a class="more" href="races.html?date=${date}&view=buy&rule=${id}">買い目を見る</a>` : "");
+  };
   const funCardsMini = homeRows.length ? `<div class="mini-grid">${homeRows.map((r) => `
       <a class="mini" href="stats.html#fun">
         <div class="mini-label">${esc(r.rule)}</div>
@@ -175,19 +193,14 @@ async function pageHome() {
       <h2>${isToday ? "今日" : "最新"} <span class="muted small">${fmtDate(date)}</span></h2>
       ${races.length ? daySummary(races, isToday, isOpen, shownRules(day?.pick_rules)) : '<div class="muted">データがありません</div>'}
     </section>
+    ${tokRows ? section(ruleName("tokusen"), esc(RULE_INFO.tokusen.desc), tokRows) : ""}
     ${races.length ? section("会場", isToday ? "残りレース数・次の締切" : "", venueGrid(races, date, isToday, isOpen)) : ""}
     ${soon.length ? section("もうすぐ締切", "", soon.map((r) => raceRow(r)).join(""),
       `<a class="more" href="races.html?date=${date}&view=next">締切前のレースをすべて見る</a>`) : ""}
-    ${section("特選", "",
-      tokRows || `<div class="empty">${isToday ? "今日" : "この日"}は特選のレースはありません</div>`)}
-    ${section("picks", pickHits.length ? `オッズ10倍以下・期待値1.0超・${pickHits.length}レース` : "オッズ10倍以下・期待値1.0超",
-      pickHits.length ? wonRows(pickHits) : '<div class="empty">まだありません</div>',
-      pickHits.length > 5 ? `<a class="more" href="races.html?date=${date}&view=hits">的中したレースをすべて見る</a>` : "")}
-    ${section("本線", "的中したレース",
-      honRows || '<div class="empty">まだありません</div>')}
-    ${section(isToday ? "今日の的中" : "この日の的中", allHits.length ? `予想1位・ほかの買い方・${allHits.length}レース・払戻の多い順` : "予想1位・ほかの買い方",
-      allHits.length ? wonRows(allHits) : '<div class="empty">まだありません</div>',
-      allHits.length > 5 ? `<a class="more" href="races.html?date=${date}&view=results">結果の出たレースをすべて見る</a>` : "")}
+    ${HOME_ORDER.map(ruleSection).join("")}
+    ${section("予想1位の的中", topHits.length ? `${topHits.length}レース・払戻の多い順` : "",
+      topHits.length ? wonRows(topHits) : '<div class="empty">まだありません</div>',
+      topHits.length > 5 ? `<a class="more" href="races.html?date=${date}&view=results">結果の出たレースをすべて見る</a>` : "")}
     ${section("AIの成績", fun?.period ? esc(fun.period) : "", funCardsMini, '<a class="more" href="stats.html">成績を見る</a>')}`;
 }
 
@@ -247,7 +260,7 @@ async function pageRaces() {
   const label = Object.fromEntries(rules.map((x) => [x.id, x.label]));
   let rule = q.get("rule") || "";
   if (rule && !label[rule] && !(view === "buy" && rule === "all")) rule = "";
-  if (view === "buy" && !rule) rule = "honsen";                 // 買い目の「すべて」は rule=all (空は本線)
+  if (view === "buy" && !rule) rule = "honsen";                 // 買い目の「すべて」は rule=all (空は本流)
   const ALL = view === "buy" && rule === "all";
   const pbr = (r, id) => r.picks_by_rule?.[id] || {};
   const pick = {
@@ -290,7 +303,7 @@ async function pageRaces() {
     if (venue) {
       list = shown.map((r) => buyRow(r, true)).join("");
     } else {
-      const color = { tokusen: " gold", picks: "", honsen: " blue" }[rule];
+      const color = { tokusen: " gold", market: "", honsen: " blue" }[rule];
       const nextOpen = shown.filter(isOpen)[0];
       list = venues.map(([id, name]) => {
         const rs = shown.filter((r) => String(r.venue_id) === id);
@@ -320,15 +333,15 @@ async function pageRaces() {
       if (!rs.length) return "";
       const all = races.filter((r) => String(r.venue_id) === id);
       const open = all.filter(isOpen);
-      // 会場の見出しのマーク: 特選 (金)・本線 (青) はレース数、picks (ピンク) は点数
+      // 会場の見出しのマーク: 名水 (金)・本流 (青) はレース数、伏流 (ピンク) は点数
       const nRaces = (rid) => all.filter((r) => (pbr(r, rid).count || 0) > 0).length;
       const nTk = nRaces("tokusen"), nHs = nRaces("honsen");
-      const nPicks = all.reduce((a, r) => a + (r.picks?.count || 0), 0);
+      const nPicks = all.reduce((a, r) => a + (pbr(r, MAIN_RULE).count || 0), 0);
       return `<details class="venue-group"${nextOpen && String(nextOpen.venue_id) === id ? " open" : ""}>
         <summary>
           <span class="vname">${esc(name)}</span>
           <span class="vmeta muted small">${rs.length}R${isToday ? `・締切前 ${open.length}` : ""}${open.length ? `・次 <b class="num">${hhmm(open[0].close_at)}</b>` : ""}</span>
-          <span class="vbadges">${nTk ? `<span class="badge pick gold" title="特選のレース">特選 ${nTk}</span>` : ""}${nPicks ? `<span class="badge pick" title="picks の点数">picks ${nPicks}</span>` : ""}${nHs ? `<span class="badge pick blue" title="本線のレース">本線 ${nHs}</span>` : ""}</span>
+          <span class="vbadges">${nTk ? `<span class="badge pick gold" title="名水のレース">名水 ${nTk}</span>` : ""}${nPicks ? `<span class="badge pick" title="伏流の点数">伏流 ${nPicks}</span>` : ""}${nHs ? `<span class="badge pick blue" title="本流のレース">本流 ${nHs}</span>` : ""}</span>
         </summary>
         ${rs.map((r) => raceRow(r, true)).join("")}
       </details>`;
@@ -383,14 +396,14 @@ function venueGrid(races, date, isToday, isOpen) {
 function daySummary(races, isToday, isOpen, rules, plOpen = true) {
   const predicted = races.filter((r) => r.top_flag).length;
   const pk = races.reduce((a, r) => {
-    const p = r.picks || {};
+    const p = r.picks_by_rule?.[MAIN_RULE] || {};
     a.count += p.count || 0;
     if (r.status === "finished" && p.count && p.hits != null) {
       a.done += p.count; a.hits += p.hits; a.stake += p.stake || 0; a.payout += p.payout || 0;
     }
     return a;
   }, { count: 0, done: 0, hits: 0, stake: 0, payout: 0 });
-  // 特選・本線: レース単位。結果が出たレースの的中数と回収率
+  // 名水・本流: レース単位。結果が出たレースの的中数と回収率
   const byRace = (id) => races.reduce((a, r) => {
     const t = r.picks_by_rule?.[id];
     if (!t?.count) return a;
@@ -423,22 +436,22 @@ function daySummary(races, isToday, isOpen, rules, plOpen = true) {
   return `<div class="day-sum">
     <div><span class="muted">予想済み</span> <b class="num">${predicted}</b> / ${races.length}</div>
     ${next ? `<div><span class="muted">次の締切</span> <a href="race.html?id=${encodeURIComponent(next.race_id)}&date=${dateFromRaceId(next.race_id)}">${esc(next.venue_name)} ${next.race_no}R <b class="num">${hhmm(next.close_at)}</b></a></div>` : ""}
-    ${raceLine("gold", "特選", byRace("tokusen"))}
-    <div class="ds-line"><span class="badge pick">picks</span> <b class="num">${pk.count}</b>点${pk.done ? `（結果 ${pk.done}点・的中 <b class="num">${pk.hits}</b>${roiOf(pk)}）` : ""}</div>
-    ${raceLine("blue", "本線", byRace("honsen"))}
+    ${raceLine("gold", "名水", byRace("tokusen"))}
+    ${raceLine("blue", "本流", byRace("honsen"))}
+    <div class="ds-line"><span class="badge pick">伏流</span> <b class="num">${pk.count}</b>点${pk.done ? `（結果 ${pk.done}点・的中 <b class="num">${pk.hits}</b>${roiOf(pk)}）` : ""}</div>
   </div>${plTable}`;
 }
 
 /** 一覧の1レース (軽い版)。6艇は出さず、本命 (1着確率が最も高い艇) だけ。会場ごとにまとめた中では会場名を省く */
 function raceRow(r, inGroup = false, extra = "") {
   const finished = r.status === "finished";
-  const pk = r.picks || { count: 0 };
+  const pk = r.picks_by_rule?.[MAIN_RULE] || { count: 0 };
   const mark = (v) => (finished && v.hits != null ? (v.hits ? "◎" : "×") : "");
-  const tk = r.picks_by_rule?.tokusen;                    // 特選は金色の「買」
-  const hs = r.picks_by_rule?.honsen;                     // 本線は青い「買」
-  const pickBadge = (tk?.count ? `<span class="badge pick gold" title="特選">特選${mark(tk)}</span>` : "")
-    + (hs?.count ? `<span class="badge pick blue" title="本線">本線${mark(hs)}</span>` : "")
-    + (pk.count ? `<span class="badge pick" title="picks">picks${mark(pk)}</span>` : "");
+  const tk = r.picks_by_rule?.tokusen;                    // 名水は金色
+  const hs = r.picks_by_rule?.honsen;                     // 本流は青
+  const pickBadge = (tk?.count ? `<span class="badge pick gold" title="名水">名水${mark(tk)}</span>` : "")
+    + (hs?.count ? `<span class="badge pick blue" title="本流">本流${mark(hs)}</span>` : "")
+    + (pk.count ? `<span class="badge pick" title="伏流">伏流${mark(pk)}</span>` : "");
   const tf = r.top_flag, tt = r.top_trifecta;
   const fav = (r.entries || []).filter((e) => isNum(e.p_win)).sort((a, b) => b.p_win - a.p_win)[0];
   const line2 = tf || tt || fav ? `<div class="l2">
@@ -717,12 +730,12 @@ function trifectaSection(r) {
       <thead><tr><th class="r">順位</th><th>組み合わせ</th><th class="r">確率</th><th class="r">オッズ</th><th class="r">期待値</th><th></th></tr></thead>
       <tbody>${rows}</tbody></table></div>`;
   };
-  const picks = has(MAIN_RULE), tokusen = has("tokusen"), honsen = has("honsen");
-  const std = tableOf(r.trifecta, (c) => badge(tokusen, "特選", "gold", c) + badge(honsen, "本線", "blue", c) + badge(picks, "picks", "", c));
+  const tokusen = has("tokusen"), honsen = has("honsen"), hirome = has("hirome");
+  const std = tableOf(r.trifecta, (c) => badge(tokusen, "名水", "gold", c) + badge(honsen, "本流", "blue", c) + badge(hirome, "満潮", "", c));
   const note = `<div class="faint small">オッズは締切前に最後に取ったもの。期待値 = 確率 × オッズ。組み合わせの横の印はAIの買い目、◎ は的中、× は外れ。</div>`;
   if (!r.trifecta_market) return `<h2>3連単の上位10</h2>${std}${note}`;
-  const market = has("market"), s30 = has("market_set30"), r1 = has("market_r1"), evs = has("market_evstar");
-  const mkt = tableOf(r.trifecta_market, (c) => badge(market, "市場基準", "", c) + badge(s30, "30%", "blue", c) + badge(r1, "R1", "gold", c) + badge(evs, "EV*3", "", c));
+  const market = has("market"), s30 = has("market_set30"), evs = has("market_evstar"), ana = has("ana");
+  const mkt = tableOf(r.trifecta_market, (c) => badge(market, "伏流", "", c) + badge(s30, "湧水", "blue", c) + badge(evs, "底流", "gold", c) + badge(ana, "荒波", "", c));
   // 標準モデルと市場基準を切り替える (押すまで標準モデル)
   return `<h2>3連単の上位10</h2>
     <div class="segs tri-segs" role="group" aria-label="確率のモデル">
@@ -775,7 +788,7 @@ function picksSection(r, rules) {
   if (!rules || !rules.length) return "";
   const byRule = {};
   for (const p of r.picks || []) (byRule[ruleId(p.rule)] = byRule[ruleId(p.rule)] || []).push(p);
-  // 本線・的中重視 (2026-11-29 から): 締切前は、記録の版 (10分前) より新しい基準ブレンドの版 (picks_live) があればそれを見せる
+  // 本流・満潮 (2026-11-29 から): 締切前は、記録の版 (10分前) より新しい基準ブレンドの版 (picks_live) があればそれを見せる
   const liveBy = {};
   const open = r.status === "scheduled" || r.status === "predicted";
   if (open) for (const p of r.picks_live || []) (liveBy[p.rule] = liveBy[p.rule] || []).push(p);
@@ -806,18 +819,18 @@ function picksSection(r, rules) {
     } else if (!ps.length) {
       const noOdds = !(r.odds_snapshots || []).length;
       const why = {
-        tokusen: ["見送り", "とても堅いレースではないので見送り"],
-        honsen: ["見送り", "堅いレースではないので見送り"],
+        tokusen: ["見送り", "上位2点で確率の合計が50%に届かないので見送り。"],
+        honsen: ["見送り", "4点で確率の合計が45%に届かないので見送り。"],
         taiko: ["対象外", "このレースは対象外"],
         taiko_suji: ["対象外", "このレースは対象外"],
         picks: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["なし", "オッズ10倍以下・期待値1.0超の組み合わせはありません。"],
-        ana: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["見送り", "100〜300倍で市場基準の期待値1.0超の組み合わせはありません。"],
-        market: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["なし", "市場基準の確率で期待値1.0超の組み合わせはありません。"],
+        ana: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["なし", "100〜300倍で、オッズの割に来やすい組はありません。"],
+        market: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["なし", "オッズの割に来やすい組（期待値 > 1、確率1%以上）はありません。"],
         market_mid: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["なし", "市場基準の買い目に11〜20番人気の組み合わせはありません。"],
         market_6_20: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["なし", "市場基準の買い目に6〜20番人気の組み合わせはありません。"],
         market_r1: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["なし", "市場基準とH1の両方で期待値1.0超の組み合わせはありません。"],
-        market_evstar: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["なし", "EV*3（締切までの配当の下がり方を見込んだ期待値）が1.0を超える組み合わせはありません。"],
-        market_set30: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["見送り", "確率の合計を30%にしたときの期待値が1.0以下なので見送り。"],
+        market_evstar: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["なし", "値下がりを差し引いて期待値が1を超える組はありません。"],
+        market_set30: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["見送り", "合計30%まで集めた組の期待値が1以下なので見送り。"],
       }[rule.id] || ["なし", "この条件に合う買い目はありません。"];
       body = `${note}<p class="muted small">${why[1]}</p>`;
       head = `<span class="muted">${why[0]}</span>`;
@@ -918,7 +931,10 @@ async function pageStats() {
     const g = FUN_IDS.has(ids[i]) ? "fun" : "verify";
     if (g !== lastGroup) {
       html += g === "fun"
-        ? `<h2>AIの成績</h2><p class="muted small">回収率より「どんな当たり方をするか」を見るための記録と、過去のレースでの試算です。</p>`
+        ? `<h2>AIの成績</h2><p class="muted small">回収率より「どんな当たり方をするか」を見るための記録と、過去のレースでの試算です。</p>
+          <details class="names"><summary>買い方の名前の由来</summary><p class="small">名水は選び抜かれた、めったに出会えない水。本流は大きな流れ。
+          満潮は潮が満ちて広く覆うように、広く押さえる。荒波はレースが荒れたときの大波。伏流はオッズの表からは見えない地下の流れ。
+          湧水は地下の伏流が一点で湧き出たもの。底流は締切間際の波が来ても消えずに残る深い流れ。</p></details>`
         : `<h2>分析</h2><p class="muted small">モデルと市場についての過去の分析です。</p>`;
       lastGroup = g;
     }
