@@ -721,8 +721,8 @@ function trifectaSection(r) {
   const std = tableOf(r.trifecta, (c) => badge(tokusen, "特選", "gold", c) + badge(honsen, "本線", "blue", c) + badge(picks, "picks", "", c));
   const note = `<div class="faint small">オッズは締切前に最後に取ったもの。期待値 = 確率 × オッズ。組み合わせの横の印はAIの買い目、◎ は的中、× は外れ。</div>`;
   if (!r.trifecta_market) return `<h2>3連単の上位10</h2>${std}${note}`;
-  const market = has("market"), s30 = has("market_set30"), r1 = has("market_r1");
-  const mkt = tableOf(r.trifecta_market, (c) => badge(market, "市場基準", "", c) + badge(s30, "30%", "blue", c) + badge(r1, "R1", "gold", c));
+  const market = has("market"), s30 = has("market_set30"), r1 = has("market_r1"), evs = has("market_evstar");
+  const mkt = tableOf(r.trifecta_market, (c) => badge(market, "市場基準", "", c) + badge(s30, "30%", "blue", c) + badge(r1, "R1", "gold", c) + badge(evs, "EV*", "", c));
   // 標準モデルと市場基準を切り替える (押すまで標準モデル)
   return `<h2>3連単の上位10</h2>
     <div class="segs tri-segs" role="group" aria-label="確率のモデル">
@@ -775,9 +775,29 @@ function picksSection(r, rules) {
   if (!rules || !rules.length) return "";
   const byRule = {};
   for (const p of r.picks || []) (byRule[ruleId(p.rule)] = byRule[ruleId(p.rule)] || []).push(p);
+  // 本線・的中重視 (2026-11-29 から): 締切前は、記録の版 (10分前) より新しい基準ブレンドの版 (picks_live) があればそれを見せる
+  const liveBy = {};
+  const open = r.status === "scheduled" || r.status === "predicted";
+  if (open) for (const p of r.picks_live || []) (liveBy[p.rule] = liveBy[p.rule] || []).push(p);
   const done = r.status === "finished";
+  const BLEND = new Set(["honsen", "hirome"]);
+  const basisNote = (rule, shown, isLive) => {
+    if (!BLEND.has(rule.id) || !r.flags) return "";
+    const rec = r.lines_record_basis;
+    let t;
+    if (isLive) {
+      const m = shown[0]?.judged_at_min;
+      t = `確率: 基準ブレンド（${isNum(m) ? `${m}分前` : "締切前"}）。成績に数えるのは${rec === "base_blend" ? "10分前の基準ブレンド" : "標準モデル"}の版。`;
+    } else if (rec === "base_blend") t = "確率: 基準ブレンド（10分前、市場基準 + 標準モデル）。この版を成績に数える。";
+    else if (rec === "standard") t = "確率: 標準モデル（10分前のオッズが取れなかったので標準モデルの版を成績に数える）。";
+    else if (!(r.odds_snapshots || []).length && r.close_at >= "2026-11-29") t = "確率: 標準モデル（12分前の予想時）。オッズを取ったら基準ブレンドで選び直す。";
+    else t = "確率: 標準モデル。";
+    return `<div class="faint small">${t}</div>`;
+  };
   const ruleParts = (rule) => {
-    const ps = byRule[rule.id] || [];
+    const isLive = BLEND.has(rule.id) && Object.keys(liveBy).length > 0;
+    const ps = (isLive ? liveBy[rule.id] : byRule[rule.id]) || [];
+    const note = basisNote(rule, ps, isLive);
     const isVerify = rule.group === "verify";
     let body, head;
     if (!r.flags) {
@@ -791,14 +811,15 @@ function picksSection(r, rules) {
         taiko: ["対象外", "このレースは対象外"],
         taiko_suji: ["対象外", "このレースは対象外"],
         picks: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["なし", "オッズ10倍以下・期待値1.0超の組み合わせはありません。"],
-        ana: ["オッズ待ち", "締切前のオッズを取ってから判定します。"],
+        ana: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["見送り", "100〜300倍で市場基準の期待値1.0超の組み合わせはありません。"],
         market: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["なし", "市場基準の確率で期待値1.0超の組み合わせはありません。"],
         market_mid: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["なし", "市場基準の買い目に11〜20番人気の組み合わせはありません。"],
         market_6_20: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["なし", "市場基準の買い目に6〜20番人気の組み合わせはありません。"],
         market_r1: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["なし", "市場基準とH1の両方で期待値1.0超の組み合わせはありません。"],
+        market_evstar: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["なし", "EV*（意見の差と配当の下がり方を見込んだ期待値）が1.0を超える組み合わせはありません。"],
         market_set30: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["見送り", "確率の合計を30%にしたときの期待値が1.0以下なので見送り。"],
       }[rule.id] || ["なし", "この条件に合う買い目はありません。"];
-      body = `<p class="muted small">${why[1]}</p>`;
+      body = `${note}<p class="muted small">${why[1]}</p>`;
       head = `<span class="muted">${why[0]}</span>`;
     } else {
       const stake = ps.reduce((a, p) => a + p.stake, 0);
@@ -812,7 +833,7 @@ function picksSection(r, rules) {
       const sum = settled
         ? `<div class="pick-sum ${hits ? "is-hit" : ""}">${ps.length}点・${yen(stake)} → 払戻 <b>${yen(pay)}</b>（${yenSigned(pay - stake)}）</div>`
         : `<div class="pick-sum">${ps.length}点・${yen(stake)}</div>`;
-      body = `${sum}${propNote}<div class="table-wrap"><table>
+      body = `${note}${sum}${propNote}<div class="table-wrap"><table>
         <thead><tr><th>組み合わせ</th><th class="r">確率</th><th class="r">オッズ</th>${isVerify ? '<th class="r">期待値</th>' : ""}<th class="r">金額</th><th class="r">判定</th><th></th><th class="r">払戻</th></tr></thead>
         <tbody>${ps.map((p) => `<tr class="${p.hit ? "is-hit" : ""}">
           <td class="num">${esc(p.combo)}</td><td class="r num">${pct(p.prob, 2)}</td><td class="r num">${odds(p.odds)}</td>
