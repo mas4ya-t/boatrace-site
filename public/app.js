@@ -722,7 +722,7 @@ function trifectaSection(r) {
   const note = `<div class="faint small">オッズは締切前に最後に取ったもの。期待値 = 確率 × オッズ。組み合わせの横の印はAIの買い目、◎ は的中、× は外れ。</div>`;
   if (!r.trifecta_market) return `<h2>3連単の上位10</h2>${std}${note}`;
   const market = has("market"), s30 = has("market_set30"), r1 = has("market_r1"), evs = has("market_evstar");
-  const mkt = tableOf(r.trifecta_market, (c) => badge(market, "市場基準", "", c) + badge(s30, "30%", "blue", c) + badge(r1, "R1", "gold", c) + badge(evs, "EV*", "", c));
+  const mkt = tableOf(r.trifecta_market, (c) => badge(market, "市場基準", "", c) + badge(s30, "30%", "blue", c) + badge(r1, "R1", "gold", c) + badge(evs, "EV*3", "", c));
   // 標準モデルと市場基準を切り替える (押すまで標準モデル)
   return `<h2>3連単の上位10</h2>
     <div class="segs tri-segs" role="group" aria-label="確率のモデル">
@@ -816,7 +816,7 @@ function picksSection(r, rules) {
         market_mid: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["なし", "市場基準の買い目に11〜20番人気の組み合わせはありません。"],
         market_6_20: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["なし", "市場基準の買い目に6〜20番人気の組み合わせはありません。"],
         market_r1: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["なし", "市場基準とH1の両方で期待値1.0超の組み合わせはありません。"],
-        market_evstar: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["なし", "EV*（意見の差と配当の下がり方を見込んだ期待値）が1.0を超える組み合わせはありません。"],
+        market_evstar: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["なし", "EV*3（締切までの配当の下がり方を見込んだ期待値）が1.0を超える組み合わせはありません。"],
         market_set30: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["見送り", "確率の合計を30%にしたときの期待値が1.0以下なので見送り。"],
       }[rule.id] || ["なし", "この条件に合う買い目はありません。"];
       body = `${note}<p class="muted small">${why[1]}</p>`;
