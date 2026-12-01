@@ -159,7 +159,6 @@ async function pageHome() {
     .map(([id, v]) => ({ name: ruleName(id), payout: v.payout || 0 }));
   const collect = (fn) => races.map((r) => ({ r, won: fn(r) })).filter((x) => x.won.length)
     .map((x) => ({ ...x, payout: x.won.reduce((a, w) => a + w.payout, 0) })).sort((a, b) => b.payout - a.payout);
-  const topHits = collect((r) => (r.top_trifecta?.hit && r.result ? [{ name: `予想1位 ${r.top_trifecta.combo}`, payout: r.result.payout || 0 }] : []));
   const wonRows = (list) => list.slice(0, 5).map(({ r, won }) => raceRow(r, false,
     `<div class="l3 pick-won">${won.map((w) => `<span class="mark hit">◎ ${esc(w.name)} ${yen(w.payout)}</span>`).join("")}</div>`)).join("");
 
@@ -202,9 +201,6 @@ async function pageHome() {
     ${soon.length ? section("もうすぐ締切", "", soon.map((r) => raceRow(r)).join(""),
       `<a class="more" href="races.html?date=${date}&view=next">締切前のレースをすべて見る</a>`) : ""}
     ${HOME_ORDER.filter((id) => HOME_HIT_RULES.has(id)).map(ruleSection).join("")}
-    ${section("予想1位の的中", topHits.length ? `${topHits.length}レース・払戻の多い順` : "",
-      topHits.length ? wonRows(topHits) : '<div class="empty">まだありません</div>',
-      topHits.length > 5 ? `<a class="more" href="races.html?date=${date}&view=results">結果の出たレースをすべて見る</a>` : "")}
     ${section("AIの成績", fun?.period ? esc(fun.period) : "", funCardsMini, '<a class="more" href="stats.html">成績を見る</a>')}`;
 }
 
@@ -421,7 +417,7 @@ function daySummary(races, isToday, isOpen, rules, plOpen = true) {
   const raceLine = (cls, label, x) => `<div class="ds-line"><span class="badge pick ${cls}">${label}</span> <b class="num">${x.count}</b>レース${
     x.done ? `（結果 ${x.done}レース・的中 <b class="num">${x.hits}</b>${roiOf(x)}）` : ""}</div>`;
   const next = isToday ? races.filter(isOpen)[0] : null;
-  // 全部の買い方の収支 (結果の出たレースだけ)。並びは一覧 JSON の pick_rules の順、最後に合計
+  // 全部の買い方の収支 (結果の出たレースだけ)。並びは一覧 JSON の pick_rules の順 (合計は出さない)
   const ids = rules?.length ? rules.map((x) => x.id) : [...new Set(races.flatMap((r) => Object.keys(r.picks_by_rule || {})))].filter((id) => !HIDDEN_RULES.has(id));
   const label = Object.fromEntries((rules || []).map((x) => [x.id, x.label]));
   const pl = ids.map((id) => ({ id, name: label[id] || id, ...byRace(id) })).filter((x) => x.count);
@@ -430,12 +426,11 @@ function daySummary(races, isToday, isOpen, rules, plOpen = true) {
       <td class="r num ${x.payout > x.stake ? "pos" : x.payout < x.stake ? "neg" : ""}"><b>${yenSigned(x.payout - x.stake)}</b></td>
       <td class="r num">${x.stake ? pct(x.payout / x.stake, 0) : "—"}</td>` : '<td class="r faint" colspan="4">結果待ち</td>');
   const plTable = pl.length ? `<details class="day-pl"${plOpen && tot.stake ? " open" : ""}>
-    <summary>${isToday ? "今日" : "この日"}の収支 <span class="muted small">全部の買い方・結果の出たレース</span>${
-      tot.stake ? ` <b class="num ${tot.payout > tot.stake ? "pos" : tot.payout < tot.stake ? "neg" : ""}">${yenSigned(tot.payout - tot.stake)}</b>` : ""}</summary>
+    <summary>${isToday ? "今日" : "この日"}の収支 <span class="muted small">買い方ごと・結果の出たレース</span></summary>
     <div class="table-wrap"><table>
       <thead><tr><th>買い方</th><th class="r">結果/買</th><th class="r">的中</th><th class="r">投資</th><th class="r">払戻</th><th class="r">収支</th><th class="r">回収率</th></tr></thead>
       <tbody>${pl.map((x) => `<tr><td>${esc(x.name)}</td><td class="r num">${x.done}/${x.count}R</td><td class="r num">${x.done ? x.hits : "—"}</td>${plCell(x)}</tr>`).join("")}
-        ${tot.stake ? `<tr class="pl-total"><td><b>合計</b></td><td></td><td class="r num">${pl.reduce((a, x) => a + x.hits, 0)}</td>${plCell({ done: 1, ...tot })}</tr>` : ""}</tbody>
+        </tbody>
     </table></div></details>` : "";
   return `<div class="day-sum">
     <div><span class="muted">予想済み</span> <b class="num">${predicted}</b> / ${races.length}</div>
