@@ -25,6 +25,7 @@ const RULE_LABELS = Object.fromEntries(Object.entries(RULE_INFO).map(([k, v]) =>
 const ruleName = (id) => RULE_LABELS[id] || id;
 const RULE_ORDER = ["tokusen", "market_evstar", "honsen", "market", "market_set30", "hirome", "ana"];   // 表示の並び (過去の日の JSON もこの順)
 const HOME_ORDER = RULE_ORDER.slice(1);   // ホームの欄の並び (特選は買い目がある日だけ一番上)
+const HOME_HIT_RULES = new Set(["market_evstar", "honsen", "market"]);   // ホームに的中したレースの欄を出す買い方 (特選は別の欄)
 const rank = (id) => (RULE_ORDER.includes(id) ? RULE_ORDER.indexOf(id) : 99);
 const shownRules = (rules) => (rules || []).filter((x) => !HIDDEN_RULES.has(x.id))
   .map((x) => (RULE_INFO[x.id] ? { ...x, label: RULE_INFO[x.id].label, description: RULE_INFO[x.id].desc } : x))
@@ -200,7 +201,7 @@ async function pageHome() {
     ${races.length ? section("会場", isToday ? "残りレース数・次の締切" : "", venueGrid(races, date, isToday, isOpen)) : ""}
     ${soon.length ? section("もうすぐ締切", "", soon.map((r) => raceRow(r)).join(""),
       `<a class="more" href="races.html?date=${date}&view=next">締切前のレースをすべて見る</a>`) : ""}
-    ${HOME_ORDER.map(ruleSection).join("")}
+    ${HOME_ORDER.filter((id) => HOME_HIT_RULES.has(id)).map(ruleSection).join("")}
     ${section("予想1位の的中", topHits.length ? `${topHits.length}レース・払戻の多い順` : "",
       topHits.length ? wonRows(topHits) : '<div class="empty">まだありません</div>',
       topHits.length > 5 ? `<a class="more" href="races.html?date=${date}&view=results">結果の出たレースをすべて見る</a>` : "")}
@@ -561,6 +562,8 @@ function entriesSection(r) {
   const pctOfficial = (x) => (isNum(x) ? `${x.toFixed(1)}` : "—");     // 公式の 2連対率は 0〜100 の値
   const nz = (x) => (isNum(x) && x !== 0 ? x : null);                  // 0 は「データなし」
   const col = (f) => es.map(f);
+  const mkt = (x) => (isNum(x) ? `<div class="faint small">(${pct(x)})</div>` : "");   // 市場基準モデルの確率
+  const hasMkt = es.some((e) => isNum(e.p_win_market));
   const [cWin, cTop3, cExh, cNat, cLoc, cMot] = rankCols([
     [col((e) => e.p_win), true],
     [col((e) => e.p_top3), true],
@@ -576,8 +579,8 @@ function entriesSection(r) {
       <th class="sticky"><div class="who">${boat(e.course)}<span class="pname">${esc(e.player_name)}</span></div>
         <div class="faint small">${esc(e.class || "")}${isNum(e.age) ? ` ${e.age}歳` : ""}${isNum(e.weight) ? ` ${e.weight.toFixed(1)}kg` : ""}</div></th>
       ${finished ? `<td class="r num"><b>${arrivalText(e)}</b></td>` : ""}
-      <td class="r num${cWin[i]}">${pct(e.p_win)}</td>
-      <td class="r num${cTop3[i]}">${pct(e.p_top3)}</td>
+      <td class="r num${cWin[i]}">${pct(e.p_win)}${mkt(e.p_win_market)}</td>
+      <td class="r num${cTop3[i]}">${pct(e.p_top3)}${mkt(e.p_top3_market)}</td>
       <td class="r num">${c ? `${c}${c !== e.course ? '<span class="moved" title="艇番と違うコース">*</span>' : ""}` : "—"}</td>
       <td class="r num${cExh[i]}">${isNum(ex.time) ? ex.time.toFixed(2) : "—"}</td>
       <td class="r num${cNat[i]}">${fix(o.national_win_rate, 2)}</td>
@@ -591,7 +594,7 @@ function entriesSection(r) {
         <th class="r">予測<br>コース</th><th class="r">展示<br>タイム</th><th class="r">全国<br>勝率</th><th class="r">当地<br>勝率</th>
         <th class="r">モーター<br>2連%</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
-    <div class="faint small">${RANK_NOTE}。1着・3着内はモデルの確率。</div>`;
+    <div class="faint small">${RANK_NOTE}。1着・3着内は標準モデルの確率${hasMkt ? "、かっこ内は市場基準モデル（最後に取った締切前オッズが土台）の確率" : ""}。</div>`;
   return `<h2>出走表</h2>${entryLine}${table}${SHOW_OWN_STATS ? ownTables(es, courseOf) : ""}`;
 }
 

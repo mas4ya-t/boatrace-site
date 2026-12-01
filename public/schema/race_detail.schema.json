@@ -236,6 +236,32 @@
      "description": "3着以内の確率。予想前は null",
      "title": "P Top3"
     },
+    "p_win_market": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "市場基準モデルの1着の確率 (最後に取った締切前オッズが土台、120通りの和)。オッズを取る前は null",
+     "title": "P Win Market"
+    },
+    "p_top3_market": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "市場基準モデルの3着以内の確率。オッズを取る前は null",
+     "title": "P Top3 Market"
+    },
     "hit_win": {
      "anyOf": [
       {
@@ -922,6 +948,23 @@
      "default": null,
      "description": "返還艇を含み、購入額が返ってきたとき true",
      "title": "Refunded"
+    },
+    "basis": {
+     "anyOf": [
+      {
+       "enum": [
+        "standard",
+        "base_blend"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "選んだ確率 (本線・的中重視だけ、2026-11-29 から)。standard = 標準モデル、base_blend = 基準ブレンド (H1 = 市場基準 + 標準モデル)",
+     "title": "Basis"
     }
    },
    "required": [
@@ -1062,6 +1105,22 @@
      "description": "確率の上位30通り + picks。予想前は null",
      "title": "Trifecta"
     },
+    "trifecta_market": {
+     "anyOf": [
+      {
+       "items": {
+        "$ref": "#/$defs/Trifecta"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "市場基準の確率 (最後に取った締切前オッズが土台、predict/market_base.py) の上位30通り + 市場基準の買い目。rank は市場基準の確率の順位。オッズを取る前・2026-11-25 より前は null",
+     "title": "Trifecta Market"
+    },
     "weather": {
      "anyOf": [
       {
@@ -1097,11 +1156,45 @@
      "title": "Closing Odds"
     },
     "picks": {
+     "description": "記録する買い目 (成績に数える)。本線・的中重視は2026-11-29 から10分前の基準ブレンドの版 (10分前のオッズが無いレースは標準モデルの版)",
      "items": {
       "$ref": "#/$defs/Pick"
      },
      "title": "Picks",
      "type": "array"
+    },
+    "picks_live": {
+     "anyOf": [
+      {
+       "items": {
+        "$ref": "#/$defs/Pick"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "表示だけの買い目 (成績に数えない)。本線・的中重視の、記録の版より後 (5・1分前) に基準ブレンドで判定し直したもの。結果が出たら null",
+     "title": "Picks Live"
+    },
+    "lines_record_basis": {
+     "anyOf": [
+      {
+       "enum": [
+        "standard",
+        "base_blend"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "本線・的中重視の記録の版がどの確率か (2026-11-29 から)。base_blend = 10分前の基準ブレンド、standard = 標準モデル (10分前のオッズが無かった)。オッズを取る前は null",
+     "title": "Lines Record Basis"
     },
     "result": {
      "anyOf": [
