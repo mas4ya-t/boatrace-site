@@ -23,7 +23,7 @@ const RULE_INFO = {
 };
 const RULE_LABELS = Object.fromEntries(Object.entries(RULE_INFO).map(([k, v]) => [k, v.label]));
 const ruleName = (id) => RULE_LABELS[id] || id;
-const RULE_ORDER = ["tokusen", "market_evstar", "honsen", "market", "market_set30", "hirome", "ana"];   // 表示の並び (過去の日の JSON もこの順)
+const RULE_ORDER = ["tokusen", "market_evstar", "honsen", "market", "market_set30", "hirome", "midset", "ana"];   // 表示の並び (過去の日の JSON もこの順)
 const HOME_ORDER = RULE_ORDER.slice(1);   // ホームの欄の並び (特選は買い目がある日だけ一番上)
 const HOME_HIT_RULES = new Set(["market_evstar", "honsen", "market"]);   // ホームに的中したレースの欄を出す買い方 (特選は別の欄)
 const rank = (id) => (RULE_ORDER.includes(id) ? RULE_ORDER.indexOf(id) : 99);
@@ -811,7 +811,11 @@ function picksSection(r, rules) {
   const ruleParts = (rule) => {
     const isLive = BLEND.has(rule.id) && Object.keys(liveBy).length > 0;
     const ps = (isLive ? liveBy[rule.id] : byRule[rule.id]) || [];
-    const note = basisNote(rule, ps, isLive);
+    // 中穴セット (2026-12-11 から): 10分前 → 5分前 → 1分前 の判定のたびに上書き。文章 (確率・S は出さない) とまとめた表記
+    const ms = rule.id === "midset" ? r.midset : null;
+    const msNote = ms ? `<div class="faint small">${isNum(ms.judged_at_min) ? `${ms.judged_at_min}分前の判定` : "判定"}${open ? "（締切までに5分前・1分前で判定し直します）" : ""}。成績は最後（ふつう1分前）の判定で数えます。</div>` : "";
+    const msText = ms && ms.text ? `<div class="pick-text small" style="white-space:pre-line">${esc(ms.text)}</div>` : "";
+    const note = basisNote(rule, ps, isLive) + msNote + msText;
     const isVerify = rule.group === "verify";
     let body, head;
     if (!r.flags) {
@@ -832,6 +836,9 @@ function picksSection(r, rules) {
         market_r1: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["なし", "市場基準とH1の両方で期待値1.0超の組み合わせはありません。"],
         market_evstar: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["なし", "期待値が1.1〜1.2の組（確率1%以上）はありません。"],
         market_set30: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["見送り", "合計30%まで集めた組の期待値が1以下なので見送り。"],
+        midset: noOdds || !ms ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"]
+          : ms.n ? ["対象外", `セット（${ms.n}点 ${ms.notation || ""}）は作れたが、今日の基準に届かないので対象外。`]
+          : ["なし", "20〜80倍の組が9点に満たないので、セットが作れません。"],
       }[rule.id] || ["なし", "この条件に合う買い目はありません。"];
       body = `${note}<p class="muted small">${why[1]}</p>`;
       head = `<span class="muted">${why[0]}</span>`;
