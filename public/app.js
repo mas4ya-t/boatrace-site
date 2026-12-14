@@ -176,7 +176,7 @@ async function pageHome() {
   const ruleSection = (id) => {
     const bought = races.filter((r) => (r.picks_by_rule?.[id]?.count || 0) > 0).length;
     const won = collect((r) => hitsOf(r, (x) => x === id));
-    const sub = `${esc(RULE_INFO[id].desc)}${bought ? `・${isToday ? "今日" : "この日"} ${bought}レース` : ""}`;
+    const sub = bought ? `${isToday ? "今日" : "この日"} ${bought}レース` : "";   // 2026-12-15: ホームでは買い方の説明を出さない
     return section(ruleName(id), sub,
       won.length ? wonRows(won) : `<div class="empty">${bought ? "まだ的中はありません" : `${isToday ? "今日" : "この日"}は買い目がありません`}</div>`,
       won.length > 5 ? `<a class="more" href="races.html?date=${date}&view=hits&rule=${id}">的中したレースをすべて見る</a>`
@@ -201,7 +201,7 @@ async function pageHome() {
       <h2>${isToday ? "今日" : "最新"} <span class="muted small">${fmtDate(date)}</span></h2>
       ${races.length ? daySummary(races, isToday, isOpen, shownRules(day?.pick_rules)) : '<div class="muted">データがありません</div>'}
     </section>
-    ${tokRows ? section(ruleName("tokusen"), esc(RULE_INFO.tokusen.desc), tokRows) : ""}
+    ${tokRows ? section(ruleName("tokusen"), "", tokRows) : ""}
     ${races.length ? section("会場", isToday ? "残りレース数・次の締切" : "", venueGrid(races, date, isToday, isOpen)) : ""}
     ${soon.length ? section("もうすぐ締切", "", soon.map((r) => raceRow(r)).join(""),
       `<a class="more" href="races.html?date=${date}&view=next">締切前のレースをすべて見る</a>`) : ""}
@@ -391,7 +391,7 @@ function venueGrid(races, date, isToday, isOpen) {
     const rs = races.filter((r) => String(r.venue_id).padStart(2, "0") === id);
     const left = rs.filter(isOpen);
     const meta = isToday ? (left.length ? `残${left.length}・${hhmm(left[0].close_at)}` : "終了") : `${rs.length}R`;
-    return `<a class="vcell" href="races.html?${qs({ date, venue: String(Number(id)) })}">${name}<small class="num">${meta}</small></a>`;
+    return `<a class="vcell" href="races.html?${qs({ date, venue: String(Number(id)) })}"><span class="vcell-name">${name}${gradeBadge(rs[0].grade)}</span><small class="num">${meta}</small></a>`;
   };
   return `<div class="vgrid" role="group" aria-label="会場">${VENUE_NAMES.map((_, i) => cell(String(i + 1).padStart(2, "0"))).join("")}</div>
     <a class="btn vgrid-btn" href="races.html?${qs({ date })}">全会場のレース一覧を見る</a>`;

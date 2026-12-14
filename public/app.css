@@ -497,3 +497,5 @@ table.odds .o-sub { display: block; color: var(--muted); font-size: .72rem; }
 .grade.g-SG { background: #c62828; }
 .grade.g-PG1, .grade.g-G1 { background: #1565c0; }
 .grade.g-G2 { background: #2e7d32; }
+.vcell-name { white-space: nowrap; }
+.vcell .grade { margin-left: 3px; padding: 0 4px; font-size: .64rem; }
