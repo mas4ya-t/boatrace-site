@@ -10,7 +10,7 @@ const GROUPS = [
 const ruleId = (r) => r;
 const MAIN_RULE = "market_evstar";   // 一覧の「買」・上のほうで強調する買い方 = picks (predict/picks.py の MAIN_RULE。11-29 に一度 EV、11-28 までは旧 picks)
 // 記録をやめた買い方。古い JSON に残っていても表示・集計しない (picks・対抗・R1・1%以上は 2026-11-28 まで。データは消していない)
-const HIDDEN_RULES = new Set(["market_mid", "market_wide", "taiko_suji", "market_6_20", "picks", "taiko", "market_r1"]);
+const HIDDEN_RULES = new Set(["market_mid", "market_wide", "taiko_suji", "market_6_20", "picks", "taiko", "market_r1", "hirome"]);   // hirome (的中重視) は 2026-12-15 にやめた
 // 買い方の表示名と1行の説明 (2026-11-29 に名前を変えた。id と条件は同じ)。過去の日の JSON も、この名前・説明で出す
 const RULE_INFO = {
   tokusen: { label: "特選", desc: "めったに出ない。来やすい上位2点だけで確率の合計が50%に届くレースだけに出す。判定: 標準モデル。" },
@@ -31,7 +31,7 @@ const shownRules = (rules) => (rules || []).filter((x) => !HIDDEN_RULES.has(x.id
   .map((x) => (RULE_INFO[x.id] ? { ...x, label: RULE_INFO[x.id].label, description: RULE_INFO[x.id].desc } : x))
   .sort((a, b) => rank(a.id) - rank(b.id));
 // id の無い古い stats/fun.json・rules.json 用 (表示名で外す・新しい名前に読み替える)
-const HIDDEN_LABELS = new Set(["市場基準・中穴", "市場基準・1着流し", "対抗・筋", "picks", "対抗", "R1・1%以上"]);
+const HIDDEN_LABELS = new Set(["市場基準・中穴", "市場基準・1着流し", "対抗・筋", "picks", "対抗", "R1・1%以上", "的中重視"]);
 const OLD_RULE_LABELS = { "市場基準": "EV", "市場基準・合計30%": "絞り", "市場基準・絞り": "絞り", "市場基準・EV*3": "picks", "市場基準・EV*": "picks",
   "市場基準・締切補正": "picks", "締切補正": "picks", "伏流": "EV", "湧水": "絞り", "底流": "picks", "名水": "特選", "本流": "本線", "満潮": "的中重視", "荒波": "穴" };
 // 成績 (stats/fun.json・fun_monthly.json・rules.json) から、記録をやめた買い方の行・列を外す
