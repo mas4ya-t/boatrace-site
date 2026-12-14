@@ -84,6 +84,9 @@ function showEmpty(el, msg = "データがありません") {
 }
 
 const boat = (n) => `<span class="boat b${n}" aria-label="${n}号艇">${n}</span>`;
+/** 場のグレード (SG / PG1 / G1 / G2 / G3)。一般と、グレードの無い日 (2026-12-14 まで) は出さない */
+const gradeBadge = (g) => (g && g !== "一般" ? `<span class="grade g-${esc(g)}" title="グレード">${esc(g)}</span>` : "");
+const venueGrade = (races, id) => (races.find((r) => String(r.venue_id) === String(id)) || {}).grade;
 const boats = (list) => `<span class="boats">${(list || []).map(boat).join("")}</span>`;
 const bar = (p, alt = false) => `<span class="bar${alt ? " alt" : ""}"><i style="width:${Math.max(0, Math.min(1, p || 0)) * 100}%"></i></span>`;
 const badgeStatus = (st) => `<span class="badge st-${st}">${STATUS[st] || st}</span>`;
@@ -314,7 +317,7 @@ async function pageRaces() {
         const open = rs.filter(isOpen);
         return `<details class="venue-group"${nextOpen && String(nextOpen.venue_id) === id ? " open" : ""}>
           <summary>
-            <span class="vname">${esc(name)}</span>
+            <span class="vname">${esc(name)}${gradeBadge(venueGrade(races, id))}</span>
             <span class="vmeta muted small">${open.length ? `次 <b class="num">${hhmm(open[0].close_at)}</b>` : ""}</span>
             <span class="vbadges"><span class="badge ${color === undefined ? "plain" : `pick${color}`}">${ALL ? "買い目" : esc(label[rule])} ${rs.length}R</span>${hitN ? `<span class="mark hit">◎${hitN}</span>` : ""}</span>
           </summary>
@@ -341,7 +344,7 @@ async function pageRaces() {
       const nPicks = all.reduce((a, r) => a + (pbr(r, MAIN_RULE).count || 0), 0);
       return `<details class="venue-group"${nextOpen && String(nextOpen.venue_id) === id ? " open" : ""}>
         <summary>
-          <span class="vname">${esc(name)}</span>
+          <span class="vname">${esc(name)}${gradeBadge(venueGrade(races, id))}</span>
           <span class="vmeta muted small">${rs.length}R${isToday ? `・締切前 ${open.length}` : ""}${open.length ? `・次 <b class="num">${hhmm(open[0].close_at)}</b>` : ""}</span>
           <span class="vbadges">${nTk ? `<span class="badge pick gold" title="特選のレース">特選 ${nTk}</span>` : ""}${nPicks ? `<span class="badge pick" title="picks の点数">picks ${nPicks}</span>` : ""}${nHs ? `<span class="badge pick blue" title="本線のレース">本線 ${nHs}</span>` : ""}</span>
         </summary>
@@ -521,7 +524,7 @@ function raceHead(r) {
     : `<span>風 <span class="wind-arrow" style="transform:rotate(${(w.wind_dir || 0) + 180}deg)" title="${esc(w.wind_dir_label || "")}の風">↑</span>${esc(w.wind_dir_label || "")} <span class="num">${fix(w.wind_spd, 0)}m</span></span>`;
   const wave = w && isNum(w.wave) ? `<span>波 <span class="num">${fix(w.wave, 0)}cm</span></span>` : "";
   return `<section class="race-head">
-    <h1>${esc(r.venue_name)} ${r.race_no}R</h1>
+    <h1>${esc(r.venue_name)} ${r.race_no}R${gradeBadge(r.grade)}</h1>
     <div class="meta">
       <span class="num">締切 ${hhmm(r.close_at)}</span> ${badgeStatus(r.status)}
       ${r.fixed_entry ? '<span class="badge plain">進入固定</span>' : ""}

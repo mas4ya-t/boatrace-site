@@ -491,3 +491,9 @@ table.odds .o-sub { display: block; color: var(--muted); font-size: .72rem; }
   .race-nav .seg:nth-child(n+7) { border-top: 1px solid var(--line); }
   .race-nav .seg:nth-child(7) { border-left: 0; }
 }
+/* 場のグレード (会場の見出し・レースの見出し) */
+.grade { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 4px; font-size: .72rem; font-weight: 700;
+  line-height: 1.5; color: #fff; vertical-align: middle; background: #6d4c41; }
+.grade.g-SG { background: #c62828; }
+.grade.g-PG1, .grade.g-G1 { background: #1565c0; }
+.grade.g-G2 { background: #2e7d32; }

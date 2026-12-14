@@ -1100,6 +1100,19 @@
      "title": "Race No",
      "type": "integer"
     },
+    "grade": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "その場のグレード (SG / PG1 / G1 / G2 / G3 / 一般、boatrace.jp の開催一覧、2026-12-15 から)",
+     "title": "Grade"
+    },
     "close_at": {
      "title": "Close At",
      "type": "string"
