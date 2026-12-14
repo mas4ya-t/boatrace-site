@@ -718,13 +718,12 @@ function partnersHtml(s) {
 
 function trifectaSection(r) {
   if (!r.trifecta) return "";
-  const has = (rule) => new Set((r.picks || []).filter((p) => ruleId(p.rule) === rule).map((p) => p.combo));
-  const badge = (set, label, cls, combo) => (set.has(combo) ? ` <span class="badge pick${cls ? " " + cls : ""}" title="${label}">${label}</span>` : "");
-  const tableOf = (list, marks) => {
+  // 2026-12-15: 組み合わせの横の買い方の印 (特選・本線・picks・EV・絞り・穴) はやめた。◎ / × と的中の行の色だけ
+  const tableOf = (list) => {
     const rows = list.slice().sort((a, b) => a.rank - b.rank).slice(0, 10).map((t) => `
     <tr class="${t.hit ? "is-hit" : ""}">
       <td class="r num">${t.rank}</td>
-      <td class="num">${esc(t.combo)}${marks(t.combo)}</td>
+      <td class="num">${esc(t.combo)}</td>
       <td class="r num">${pct(t.prob)}</td><td class="r num">${odds(t.odds)}</td><td class="r num">${ev(t.ev)}</td>
       <td>${r.status === "finished" ? markShort(t.hit) : ""}</td>
     </tr>`).join("");
@@ -732,17 +731,12 @@ function trifectaSection(r) {
       <thead><tr><th class="r">順位</th><th>組み合わせ</th><th class="r">確率</th><th class="r">オッズ</th><th class="r">期待値</th><th></th></tr></thead>
       <tbody>${rows}</tbody></table></div>`;
   };
-  const tokusen = has("tokusen"), honsen = has("honsen");     // 的中重視は上位の組がほぼ必ず入るので印を出さない
-  const blendList = r.trifecta_blend;                         // 基準ブレンドの上位 (2026-12-15 から)。あれば本線の印はこちらに付ける
-  // 基準ブレンドの表の本線の印: 締切前は買い目の欄と同じく、記録より新しい版 (picks_live) があればそれ、無ければ記録の版
-  const openRace = r.status === "scheduled" || r.status === "predicted";
-  const honsenB = openRace && r.picks_live ? new Set(r.picks_live.filter((p) => ruleId(p.rule) === "honsen").map((p) => p.combo)) : honsen;
-  const std = tableOf(r.trifecta, (c) => badge(tokusen, "特選", "gold", c) + (blendList ? "" : badge(honsen, "本線", "blue", c)));
-  const note = `<div class="faint small">オッズは締切前に最後に取ったもの。期待値 = 確率 × オッズ。組み合わせの横の印はAIの買い目、◎ は的中、× は外れ。</div>`;
+  const blendList = r.trifecta_blend;                         // 基準ブレンドの上位 (2026-12-15 から)
+  const std = tableOf(r.trifecta);
+  const note = `<div class="faint small">オッズは締切前に最後に取ったもの。期待値 = 確率 × オッズ。◎ は的中、× は外れ。</div>`;
   if (!r.trifecta_market) return `<h2>3連単の上位10</h2>${std}${note}`;
-  const market = has("market"), s30 = has("market_set30"), evs = has("market_evstar"), ana = has("ana");
-  const mkt = tableOf(r.trifecta_market, (c) => badge(evs, "picks", "gold", c) + badge(market, "EV", "", c) + badge(s30, "絞り", "blue", c) + badge(ana, "穴", "", c));
-  const bld = blendList ? tableOf(blendList, (c) => badge(honsenB, "本線", "blue", c)) : "";
+  const mkt = tableOf(r.trifecta_market);
+  const bld = blendList ? tableOf(blendList) : "";
   // 標準モデル・市場基準・基準ブレンドを切り替える (押すまで標準モデル)
   return `<h2>3連単の上位10</h2>
     <div class="segs tri-segs" role="group" aria-label="確率のモデル">
@@ -753,7 +747,7 @@ function trifectaSection(r) {
     <div data-tri-panel="mkt" hidden>${mkt}
       <div class="faint small">市場基準は、締切前に最後に取ったオッズを土台にして、モデルでずれを直した確率。順位は市場基準の確率の順。</div></div>${blendList ? `
     <div data-tri-panel="bld" hidden>${bld}
-      <div class="faint small">基準ブレンドは、市場基準と標準モデルの確率を混ぜたもの（混ぜ方は締切前に最後に取ったオッズの時刻で決まる）。順位は基準ブレンドの確率の順。本線はこの確率で選ぶ。</div></div>` : ""}
+      <div class="faint small">基準ブレンドは、市場基準と標準モデルの確率を混ぜたもの（混ぜ方は締切前に最後に取ったオッズの時刻で決まる）。順位は基準ブレンドの確率の順。</div></div>` : ""}
     ${note}`;
 }
 
