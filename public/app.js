@@ -14,7 +14,7 @@ const HIDDEN_RULES = new Set(["market_mid", "market_wide", "taiko_suji", "market
 // 買い方の表示名と1行の説明 (2026-11-29 に名前を変えた。id と条件は同じ)。過去の日の JSON も、この名前・説明で出す
 const RULE_INFO = {
   tokusen: { label: "特選", desc: "めったに出ない。来やすい上位2点だけで確率の合計が50%に届くレースだけに出す。判定: 標準モデル。" },
-  honsen: { label: "本線", desc: "来やすい順に4点まで。確率の合計が45%に届くレースで出す。判定: 基準ブレンド（10分前のオッズ。無いときは標準モデル）。" },
+  honsen: { label: "本線", desc: "来やすい順に4点まで。確率の合計が45%に届くレースで出す。判定: 基準ブレンド（5分前のオッズ。無いときは10分前、どちらも無いときは標準モデル。12-15 までは10分前）。" },
   market_evstar: { label: "picks", desc: "期待値（確率 × オッズ）が1.1〜1.2の組（確率1%以上）。判定: 市場基準モデル（30倍以下の組は補正を強めた確率）。" },
   market: { label: "EV", desc: "締切前（ふつう1分前）のオッズの割に、来やすい組（期待値 > 1、確率1%以上）。判定: 市場基準モデル。" },
   market_set30: { label: "絞り", desc: "期待値の高い順に合計30%まで集めた組を、まとめた期待値が1を超えるレースだけ全部買う。判定: 市場基準モデル。" },
@@ -789,7 +789,7 @@ function picksSection(r, rules) {
   if (!rules || !rules.length) return "";
   const byRule = {};
   for (const p of r.picks || []) (byRule[ruleId(p.rule)] = byRule[ruleId(p.rule)] || []).push(p);
-  // 本線・的中重視 (2026-11-29 から): 締切前は、記録の版 (10分前) より新しい基準ブレンドの版 (picks_live) があればそれを見せる
+  // 本線・的中重視 (2026-11-29 から): 締切前は、記録の版 (12-16 から5分前、それまでは10分前) より新しい基準ブレンドの版 (picks_live) があればそれを見せる
   const liveBy = {};
   const open = r.status === "scheduled" || r.status === "predicted";
   if (open) for (const p of r.picks_live || []) (liveBy[p.rule] = liveBy[p.rule] || []).push(p);
@@ -798,12 +798,16 @@ function picksSection(r, rules) {
   const basisNote = (rule, shown, isLive) => {
     if (!BLEND.has(rule.id) || !r.flags) return "";
     const rec = r.lines_record_basis;
+    const recMin = r.lines_record_min;                           // 記録にした版のオッズの、締切までの分 (2026-12-16 から)
+    const recWhen = isNum(recMin) ? `${Math.round(recMin)}分前` : "10分前";
+    const t5 = isNum(recMin) && recMin >= 8 && open;          // 10分前の版を仮に記録中。5分前のオッズで選び直す
     let t;
     if (isLive) {
       const m = shown[0]?.judged_at_min;
-      t = `確率: 基準ブレンド（${isNum(m) ? `${m}分前` : "締切前"}）。成績に数えるのは${rec === "base_blend" ? "10分前の基準ブレンド" : "標準モデル"}の版。`;
-    } else if (rec === "base_blend") t = "確率: 基準ブレンド（10分前、市場基準 + 標準モデル）。この版を成績に数える。";
-    else if (rec === "standard") t = "確率: 標準モデル（10分前のオッズが取れなかったので標準モデルの版を成績に数える）。";
+      t = `確率: 基準ブレンド（${isNum(m) ? `${m}分前` : "締切前"}）。成績に数えるのは${rec === "base_blend" ? `${recWhen}の基準ブレンド` : "標準モデル"}の版。`;
+    } else if (rec === "base_blend") t = t5 ? `確率: 基準ブレンド（${recWhen}、市場基準 + 標準モデル）。5分前のオッズを取ったら選び直し、その版を成績に数える。`
+      : `確率: 基準ブレンド（${recWhen}、市場基準 + 標準モデル）。この版を成績に数える。`;
+    else if (rec === "standard") t = "確率: 標準モデル（締切前のオッズでの基準ブレンドの版が無かったので、標準モデルの版を成績に数える）。";
     else if (!(r.odds_snapshots || []).length && r.close_at >= "2026-11-29") t = "確率: 標準モデル（12分前の予想時）。オッズを取ったら基準ブレンドで選び直す。";
     else t = "確率: 標準モデル。";
     return `<div class="faint small">${t}</div>`;

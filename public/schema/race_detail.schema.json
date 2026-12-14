@@ -570,6 +570,67 @@
    "title": "FlagContribution",
    "type": "object"
   },
+  "MidsetInfo": {
+   "additionalProperties": false,
+   "description": "中穴セット (notify/midset.py、2026-12-11 から)。10分前 → 5分前 → 1分前 の判定のたびに上書きし、最後は1分前の判定。",
+   "properties": {
+    "judged_at_min": {
+     "description": "判定に使ったオッズの時点 (締切の何分前か)",
+     "title": "Judged At Min",
+     "type": "integer"
+    },
+    "target": {
+     "description": "対象か (その時刻とそれより前の時刻のすべてで基準に届いた)",
+     "title": "Target",
+     "type": "boolean"
+    },
+    "n": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "セットの点数 (セットが作れなければ null)",
+     "title": "N"
+    },
+    "notation": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "買い目のまとめた表記 (例 1-235-2356 / 2-1=4)",
+     "title": "Notation"
+    },
+    "text": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "説明の文章 (確率・S は出さない)。対象のときだけ",
+     "title": "Text"
+    }
+   },
+   "required": [
+    "judged_at_min",
+    "target"
+   ],
+   "title": "MidsetInfo",
+   "type": "object"
+  },
   "MyCourse": {
    "additionalProperties": false,
    "description": "自分の艇番のコースの成績 (直近365日・当日を含まない)。率は 0〜1。",
@@ -1193,8 +1254,33 @@
       }
      ],
      "default": null,
-     "description": "本線・的中重視の記録の版がどの確率か (2026-11-29 から)。base_blend = 10分前の基準ブレンド、standard = 標準モデル (10分前のオッズが無かった)。オッズを取る前は null",
+     "description": "本線・的中重視の記録の版がどの確率か (2026-11-29 から)。base_blend = 基準ブレンド (12-15 までは10分前、12-16 から5分前、無ければ10分前)、standard = 標準モデル (基準ブレンドの版が無かった)。オッズを取る前は null",
      "title": "Lines Record Basis"
+    },
+    "lines_record_min": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "本線の記録にした基準ブレンドの版の、オッズを取った時刻の締切までの分 (2026-12-16 から)。それより前・標準モデルの版は null",
+     "title": "Lines Record Min"
+    },
+    "midset": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/MidsetInfo"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "中穴セットの判定 (2026-12-11 から)。セットの買い目は picks (rule midset、対象のときだけ)"
     },
     "result": {
      "anyOf": [
