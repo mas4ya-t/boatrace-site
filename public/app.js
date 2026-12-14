@@ -264,9 +264,9 @@ async function pageRaces() {
   const rules = shownRules(day.pick_rules) || [];
   const label = Object.fromEntries(rules.map((x) => [x.id, x.label]));
   let rule = q.get("rule") || "";
-  if (rule && !label[rule] && !(view === "buy" && rule === "all")) rule = "";
-  if (view === "buy" && !rule) rule = "honsen";                 // 買い目の「すべて」は rule=all (空は本線)
-  const ALL = view === "buy" && rule === "all";
+  if (rule && !label[rule]) rule = "";                          // 2026-12-15: 買い目・的中の「すべて」はやめた (rule=all も既定に)
+  if (["buy", "hits"].includes(view) && !rule) rule = label.honsen ? "honsen" : (rules[0] || {}).id || "";
+  const ALL = false;
   const pbr = (r, id) => r.picks_by_rule?.[id] || {};
   const pick = {
     next: (r) => isOpen(r),
@@ -357,8 +357,8 @@ async function pageRaces() {
 
   const viewSeg = Object.entries(VIEWS).map(([k, lab]) =>
     `<a class="seg${k === view ? " on" : ""}" href="?${qs({ date, venue, view: k, rule: ["buy", "hits"].includes(k) && rule ? rule : "" })}" aria-pressed="${k === view}">${lab}</a>`).join("");
-  // 買い目・的中のときだけ、買い方を選ぶ行 (的中は「すべて」も)
-  const ruleChoices = [view === "hits" ? ["", "すべて"] : ["all", "すべて"]].concat(rules.map((x) => [x.id, x.label]));
+  // 買い目・的中のときだけ、買い方を選ぶ行
+  const ruleChoices = rules.map((x) => [x.id, x.label]);
   const ruleSeg = ["buy", "hits"].includes(view) ? `<nav class="segs rule-segs" aria-label="買い方">${ruleChoices.map(([id, lab]) =>
     `<a class="seg${id === rule ? " on" : ""}" href="?${qs({ date, venue, view, rule: id })}" aria-pressed="${id === rule}">${esc(lab)}</a>`).join("")}</nav>` : "";
   const venueSel = `<select id="venue-select" aria-label="会場">
