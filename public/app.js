@@ -178,9 +178,8 @@ async function pageHome() {
     const won = collect((r) => hitsOf(r, (x) => x === id));
     const sub = "";   // 2026-12-15: ホームでは買い方の説明もレース数も出さない
     return section(ruleName(id), sub,
-      won.length ? wonRows(won) : `<div class="empty">${bought ? "まだ的中はありません" : `${isToday ? "今日" : "この日"}は買い目がありません`}</div>`,
-      won.length > 5 ? `<a class="more" href="races.html?date=${date}&view=hits&rule=${id}">的中したレースをすべて見る</a>`
-        : bought ? `<a class="more" href="races.html?date=${date}&view=buy&rule=${id}">買い目を見る</a>` : "");
+      won.length ? wonRows(won) : `<div class="empty">${bought ? "まだ的中はありません" : `${isToday ? "今日" : "この日"}は買い目がありません`}</div>`);
+      // 2026-12-15: 「買い目を見る」「的中したレースをすべて見る」のリンクはやめた
   };
   const funCardsMini = homeRows.length ? `<div class="mini-grid">${homeRows.map((r) => `
       <a class="mini" href="stats.html#fun">
