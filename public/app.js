@@ -16,6 +16,7 @@ const RULE_INFO = {
   tokusen: { label: "特選", desc: "めったに出ない。来やすい上位2点だけで確率の合計が50%に届くレースだけに出す。判定: 標準モデル。" },
   honsen: { label: "本線", desc: "来やすい順に4点まで。確率の合計が45%に届くレースで出す。判定: 基準ブレンド（5分前のオッズ。無いときは10分前、どちらも無いときは標準モデル。12-15 までは10分前）。" },
   market_evstar: { label: "picks", desc: "期待値（確率 × オッズ）が1.1〜1.2の組（確率1%以上）。判定: 市場基準モデル（30倍以下の組は補正を強めた確率）。" },
+  picks_core: { label: "picks_core", desc: "picks のうち、判定したオッズが30倍以下の組だけ。判定: 市場基準モデル（30倍以下の組は補正を強めた確率）。" },
   market: { label: "EV", desc: "締切前（ふつう1分前）のオッズの割に、来やすい組（期待値 > 1、確率1%以上）。判定: 市場基準モデル。" },
   market_set30: { label: "絞り", desc: "期待値の高い順に合計30%まで集めた組を、まとめた期待値が1を超えるレースだけ全部買う。判定: 市場基準モデル。" },
   hirome: { label: "的中重視", desc: "来やすい順に、確率の合計が50%に届くまで買う。¥3,000 を払戻がそろうように配分。判定: 基準ブレンド（10分前のオッズ。無いときは標準モデル）。" },
@@ -23,7 +24,7 @@ const RULE_INFO = {
 };
 const RULE_LABELS = Object.fromEntries(Object.entries(RULE_INFO).map(([k, v]) => [k, v.label]));
 const ruleName = (id) => RULE_LABELS[id] || id;
-const RULE_ORDER = ["tokusen", "market_evstar", "honsen", "market", "market_set30", "hirome", "midset", "ana"];   // 表示の並び (過去の日の JSON もこの順)
+const RULE_ORDER = ["tokusen", "market_evstar", "picks_core", "honsen", "market", "market_set30", "hirome", "midset", "ana"];   // 表示の並び (過去の日の JSON もこの順)
 const HOME_ORDER = RULE_ORDER.slice(1);   // ホームの欄の並び (特選は買い目がある日だけ一番上)
 const HOME_HIT_RULES = new Set(["market_evstar", "honsen", "market"]);   // ホームに的中したレースの欄を出す買い方 (特選は別の欄)
 const rank = (id) => (RULE_ORDER.includes(id) ? RULE_ORDER.indexOf(id) : 99);
@@ -847,6 +848,7 @@ function picksSection(r, rules) {
         market_6_20: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["なし", "市場基準の買い目に6〜20番人気の組み合わせはありません。"],
         market_r1: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["なし", "市場基準とH1の両方で期待値1.0超の組み合わせはありません。"],
         market_evstar: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["なし", "期待値が1.1〜1.2の組（確率1%以上）はありません。"],
+        picks_core: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["なし", "30倍以下で期待値が1.1〜1.2の組（確率1%以上）はありません。"],
         market_set30: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["見送り", "合計30%まで集めた組の期待値が1以下なので見送り。"],
         midset: noOdds || !ms ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"]
           : ms.n ? ["対象外", `セット（${ms.n}点 ${ms.notation || ""}）は作れたが、10分前・5分前・1分前のどこかで基準に届かなかったので対象外。`]
