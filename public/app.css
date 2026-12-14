@@ -114,6 +114,12 @@ body[data-page="races"] main { padding-bottom: calc(110px + env(safe-area-inset-
 .badge.pick { color: #fff; background: #bf3989; border-color: #bf3989; }
 .badge.pick.blue { color: #fff; background: #1f6feb; border-color: #1f6feb; }   /* 本線の買い目 */
 .badge.pick.gold { color: #3d2a00; background: linear-gradient(135deg, #f7d774, #d4a017); border-color: #c99a12; }   /* 特選の買い目 */
+.badge.pick.purple { color: #fff; background: #8250df; border-color: #8250df; }   /* picks_core */
+.badge.pick.teal { color: #fff; background: #0e7c86; border-color: #0e7c86; }     /* EV */
+.badge.pick.orange { color: #fff; background: #d4570b; border-color: #d4570b; }   /* 絞り */
+.badge.pick.green { color: #fff; background: #2e7d32; border-color: #2e7d32; }    /* 中穴 */
+.badge.pick.red { color: #fff; background: #b3261e; border-color: #b3261e; }      /* 穴 */
+.badge.pick.gray { color: #fff; background: #57606a; border-color: #57606a; }
 .badge.plain { color: var(--muted); }
 
 /* 的中マーク: true = 的中、false = 外れ、null = 結果待ち (区別する) */

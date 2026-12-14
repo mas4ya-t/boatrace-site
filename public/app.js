@@ -27,6 +27,9 @@ const ruleName = (id) => RULE_LABELS[id] || id;
 const RULE_ORDER = ["tokusen", "market_evstar", "picks_core", "honsen", "market", "market_set30", "midset", "ana"];   // 表示の並び (過去の日の JSON もこの順)
 const HOME_ORDER = RULE_ORDER.slice(1);   // ホームの欄の並び (特選は買い目がある日だけ一番上)
 const HOME_HIT_RULES = new Set(["market_evstar", "honsen", "market"]);   // ホームに的中したレースの欄を出す買い方 (特選は別の欄)
+// 買い方ごとの印の色 (app.css の .badge.pick.<色>)
+const RULE_COLOR = { tokusen: "gold", market_evstar: "", picks_core: "purple", honsen: "blue", market: "teal", market_set30: "orange", midset: "green", ana: "red" };
+const ruleColor = (id) => RULE_COLOR[id] ?? "gray";
 const rank = (id) => (RULE_ORDER.includes(id) ? RULE_ORDER.indexOf(id) : 99);
 const shownRules = (rules) => (rules || []).filter((x) => !HIDDEN_RULES.has(x.id))
   .map((x) => (RULE_INFO[x.id] ? { ...x, label: RULE_INFO[x.id].label, description: RULE_INFO[x.id].desc } : x))
@@ -306,7 +309,6 @@ async function pageRaces() {
     if (venue) {
       list = shown.map((r) => buyRow(r, true)).join("");
     } else {
-      const color = { tokusen: " gold", market: "", honsen: " blue" }[rule];
       const nextOpen = shown.filter(isOpen)[0];
       list = venues.map(([id, name]) => {
         const rs = shown.filter((r) => String(r.venue_id) === id);
@@ -317,7 +319,7 @@ async function pageRaces() {
           <summary>
             <span class="vname">${esc(name)}${gradeBadge(venueGrade(races, id))}</span>
             <span class="vmeta muted small">${open.length ? `次 <b class="num">${hhmm(open[0].close_at)}</b>` : ""}</span>
-            <span class="vbadges"><span class="badge ${color === undefined ? "plain" : `pick${color}`}">${ALL ? "買い目" : esc(label[rule])} ${rs.length}R</span>${hitN ? `<span class="mark hit">◎${hitN}</span>` : ""}</span>
+            <span class="vbadges"><span class="badge pick ${ruleColor(rule)}">${ALL ? "買い目" : esc(label[rule])} ${rs.length}R</span>${hitN ? `<span class="mark hit">◎${hitN}</span>` : ""}</span>
           </summary>
           ${rs.map((r) => buyRow(r, true)).join("")}
         </details>`;
@@ -336,15 +338,10 @@ async function pageRaces() {
       if (!rs.length) return "";
       const all = races.filter((r) => String(r.venue_id) === id);
       const open = all.filter(isOpen);
-      // 会場の見出しのマーク: 特選 (金)・本線 (青) はレース数、市場基準 (ピンク) は点数
-      const nRaces = (rid) => all.filter((r) => (pbr(r, rid).count || 0) > 0).length;
-      const nTk = nRaces("tokusen"), nHs = nRaces("honsen");
-      const nPicks = all.reduce((a, r) => a + (pbr(r, MAIN_RULE).count || 0), 0);
       return `<details class="venue-group"${nextOpen && String(nextOpen.venue_id) === id ? " open" : ""}>
         <summary>
           <span class="vname">${esc(name)}${gradeBadge(venueGrade(races, id))}</span>
           <span class="vmeta muted small">${rs.length}R${isToday ? `・締切前 ${open.length}` : ""}${open.length ? `・次 <b class="num">${hhmm(open[0].close_at)}</b>` : ""}</span>
-          <span class="vbadges">${nTk ? `<span class="badge pick gold" title="特選のレース">特選 ${nTk}</span>` : ""}${nPicks ? `<span class="badge pick" title="picks の点数">picks ${nPicks}</span>` : ""}${nHs ? `<span class="badge pick blue" title="本線のレース">本線 ${nHs}</span>` : ""}</span>
         </summary>
         ${rs.map((r) => raceRow(r, true)).join("")}
       </details>`;
@@ -447,13 +444,8 @@ function daySummary(races, isToday, isOpen, rules, plOpen = true) {
 /** 一覧の1レース (軽い版)。6艇は出さず、本命 (1着確率が最も高い艇) だけ。会場ごとにまとめた中では会場名を省く */
 function raceRow(r, inGroup = false, extra = "") {
   const finished = r.status === "finished";
-  const pk = r.picks_by_rule?.[MAIN_RULE] || { count: 0 };
-  const mark = (v) => (finished && v.hits != null ? (v.hits ? "◎" : "×") : "");
-  const tk = r.picks_by_rule?.tokusen;                    // 特選は金色
-  const hs = r.picks_by_rule?.honsen;                     // 本線は青
-  const pickBadge = (tk?.count ? `<span class="badge pick gold" title="特選">特選${mark(tk)}</span>` : "")
-    + (pk.count ? `<span class="badge pick" title="picks">picks${mark(pk)}</span>` : "")
-    + (hs?.count ? `<span class="badge pick blue" title="本線">本線${mark(hs)}</span>` : "");
+  // 2026-12-15: 買い方の色つきの印はやめ、S+ が当たったレースに ◎ だけ
+  const pickBadge = r.splus_hit === true ? '<span class="mark hit" title="S+ 的中">◎</span>' : "";
   const tf = r.top_flag, tt = r.top_trifecta;
   const fav = (r.entries || []).filter((e) => isNum(e.p_win)).sort((a, b) => b.p_win - a.p_win)[0];
   const line2 = tf || tt || fav ? `<div class="l2">

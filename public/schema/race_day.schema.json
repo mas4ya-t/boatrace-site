@@ -372,6 +372,19 @@
      "title": "Picks By Rule",
      "type": "object"
     },
+    "splus_hit": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "S+ が当たったか。S+ がない・結果前は null (2026-12-14 から)",
+     "title": "Splus Hit"
+    },
     "result": {
      "anyOf": [
       {
