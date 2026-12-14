@@ -176,7 +176,7 @@ async function pageHome() {
   const ruleSection = (id) => {
     const bought = races.filter((r) => (r.picks_by_rule?.[id]?.count || 0) > 0).length;
     const won = collect((r) => hitsOf(r, (x) => x === id));
-    const sub = bought ? `${isToday ? "今日" : "この日"} ${bought}レース` : "";   // 2026-12-15: ホームでは買い方の説明を出さない
+    const sub = "";   // 2026-12-15: ホームでは買い方の説明もレース数も出さない
     return section(ruleName(id), sub,
       won.length ? wonRows(won) : `<div class="empty">${bought ? "まだ的中はありません" : `${isToday ? "今日" : "この日"}は買い目がありません`}</div>`,
       won.length > 5 ? `<a class="more" href="races.html?date=${date}&view=hits&rule=${id}">的中したレースをすべて見る</a>`
