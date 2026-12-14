@@ -488,17 +488,27 @@ async function pageRace() {
   const date = q.get("date") || dateFromRaceId(id);
   const back = `<a class="back" href="races.html?date=${encodeURIComponent(date || "")}">← ${date ? fmtDate(date) : ""}の一覧</a>`;
   if (!id || !date) return (main.innerHTML = back + '<div class="empty">データがありません</div>');
-  let d;
+  let d, day;
   try {
-    [d, BASE] = await Promise.all([getJSON(`data/races/${date}/${encodeURIComponent(id)}.json`), getJSON("baselines.json").catch(() => null)]);
+    [d, BASE, day] = await Promise.all([getJSON(`data/races/${date}/${encodeURIComponent(id)}.json`), getJSON("baselines.json").catch(() => null),
+      getJSON(`data/races/${date}.json`).catch(() => null)]);
   } catch {
     return (main.innerHTML = back + '<div class="empty">データがありません</div>');
   }
   const r = d.race;
   document.title = `${r.venue_name} ${r.race_no}R ${fmtDate(date)} — ボートレース予想`;
-  main.innerHTML = back + [raceHead(r), splusSection(r), flagsSection(r), entriesSection(r), oddsSection(r), trifectaSection(r),
+  main.innerHTML = back + raceNav(day, r, date) + [raceHead(r), splusSection(r), flagsSection(r), entriesSection(r), oddsSection(r), trifectaSection(r),
     picksSection(r, shownRules(d.pick_rules)), resultSection(r), commentarySection(r)].join("");
   bindTriSegs(main);
+}
+
+/** 同じ日・同じ場のレース (1R〜12R) へのリンク。いまのレースは塗る */
+function raceNav(day, r, date) {
+  const list = ((day && day.races) || []).filter((x) => x.venue_id === r.venue_id).sort((a, b) => a.race_no - b.race_no);
+  if (list.length < 2) return "";
+  return `<nav class="segs race-nav" aria-label="${esc(r.venue_name)}のレース">${list.map((x) => x.race_id === r.race_id
+    ? `<span class="seg on" aria-current="page">${x.race_no}R</span>`
+    : `<a class="seg" href="race.html?date=${encodeURIComponent(date)}&id=${encodeURIComponent(x.race_id)}">${x.race_no}R</a>`).join("")}</nav>`;
 }
 
 function raceHead(r) {

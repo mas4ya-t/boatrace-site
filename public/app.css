@@ -483,3 +483,11 @@ table.odds .o-sub { display: block; color: var(--muted); font-size: .72rem; }
 .splus-buy{font-size:1.05rem;font-weight:700;margin:.2rem 0 .45rem;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
 .sp-combo{display:inline-flex;align-items:center;gap:2px;white-space:nowrap}
 .sp-label{font-size:.9rem;color:var(--muted,#666);font-weight:600}
+/* レースのページの上の 1R〜12R (同じ場のレース)。狭い画面では6つずつ2段 */
+.race-nav { grid-template-columns: repeat(12, 1fr); margin: 0 0 10px; }
+.race-nav .seg { min-height: 34px; font-size: .82rem; }
+@media (max-width: 560px) {
+  .race-nav { grid-template-columns: repeat(6, 1fr); }
+  .race-nav .seg:nth-child(n+7) { border-top: 1px solid var(--line); }
+  .race-nav .seg:nth-child(7) { border-left: 0; }
+}
