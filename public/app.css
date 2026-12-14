@@ -479,3 +479,7 @@ table.odds td.ov { text-align: right; white-space: nowrap; padding: 3px 9px 3px 
   background: var(--card); border-radius: 6px; }
 table.odds td.ov.is-hit { background: var(--hit-bg); }
 table.odds .o-sub { display: block; color: var(--muted); font-size: .72rem; }
+/* S+ (各レースの一番上の買い目) */
+.splus-buy{font-size:1.05rem;font-weight:700;margin:.2rem 0 .45rem;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
+.sp-combo{display:inline-flex;align-items:center;gap:2px;white-space:nowrap}
+.sp-label{font-size:.9rem;color:var(--muted,#666);font-weight:600}

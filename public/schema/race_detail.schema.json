@@ -1198,6 +1198,18 @@
      "description": "基準ブレンドの確率 (市場基準 + 標準モデル、最後に取った締切前オッズの時刻の a・b、market_base.base_blend_probs) の上位30通り + 本線の買い目。rank は基準ブレンドの確率の順位。オッズを取る前・2026-12-15 より前は null",
      "title": "Trifecta Blend"
     },
+    "splus": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/SplusInfo"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "S+ (表示だけの買い目、各レースのページの一番上)。2026-12-15 より前・基準ブレンドが無いときは null"
+    },
     "weather": {
      "anyOf": [
       {
@@ -1545,6 +1557,71 @@
     "run_cnt"
    ],
    "title": "Series",
+   "type": "object"
+  },
+  "SplusInfo": {
+   "additionalProperties": false,
+   "description": "S+ (predict/splus.py、2026-12-15 から、表示だけで金額・成績は無い)。オッズを取るたびに上書きし、最後は1分前の版。",
+   "properties": {
+    "judged_at_min": {
+     "description": "判定に使ったオッズの時点 (締切の何分前か)",
+     "title": "Judged At Min",
+     "type": "integer"
+    },
+    "shape": {
+     "description": "形 頭-2着-3着 (例 1-23-234)。基準ブレンドの確率の和 × log(元返しの倍率) が最大の形",
+     "title": "Shape",
+     "type": "string"
+    },
+    "hold": {
+     "description": "押さえ: 基準ブレンドの確率が10%以上で形に入っていない組",
+     "items": {
+      "type": "string"
+     },
+     "title": "Hold",
+     "type": "array"
+    },
+    "combos": {
+     "description": "形と押さえの組すべて",
+     "items": {
+      "type": "string"
+     },
+     "title": "Combos",
+     "type": "array"
+    },
+    "development": {
+     "description": "文に使った展開 (頭の艇の予測した進入コースが勝つ展開のうち確率1位)",
+     "title": "Development",
+     "type": "string"
+    },
+    "text": {
+     "description": "展開と根拠の文",
+     "title": "Text",
+     "type": "string"
+    },
+    "hit": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "combos に結果の3連単が入ったか。結果が出るまで null",
+     "title": "Hit"
+    }
+   },
+   "required": [
+    "judged_at_min",
+    "shape",
+    "hold",
+    "combos",
+    "development",
+    "text"
+   ],
+   "title": "SplusInfo",
    "type": "object"
   },
   "Trifecta": {

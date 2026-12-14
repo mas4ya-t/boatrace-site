@@ -496,7 +496,7 @@ async function pageRace() {
   }
   const r = d.race;
   document.title = `${r.venue_name} ${r.race_no}R ${fmtDate(date)} — ボートレース予想`;
-  main.innerHTML = back + [raceHead(r), flagsSection(r), entriesSection(r), oddsSection(r), trifectaSection(r),
+  main.innerHTML = back + [raceHead(r), splusSection(r), flagsSection(r), entriesSection(r), oddsSection(r), trifectaSection(r),
     picksSection(r, shownRules(d.pick_rules)), resultSection(r), commentarySection(r)].join("");
   bindTriSegs(main);
 }
@@ -749,6 +749,20 @@ function trifectaSection(r) {
     <div data-tri-panel="bld" hidden>${bld}
       <div class="faint small">基準ブレンドは、市場基準と標準モデルの確率を混ぜたもの（混ぜ方は締切前に最後に取ったオッズの時刻で決まる）。順位は基準ブレンドの確率の順。</div></div>` : ""}
     ${note}`;
+}
+
+/** S+ (2026-12-15 から、表示だけ): 形 (頭-2着-3着) と押さえ、展開と根拠の文。数字は艇番の色の四角、組の途中では折り返さない。
+ *  オッズを取るたび (10分前 → 5分前 → 1分前) に上書きされ、残るのは最後の版 */
+function splusSection(r) {
+  const s = r.splus;
+  if (!s) return "";
+  const combo = (t) => `<span class="sp-combo">${esc(t).replace(/[1-6]/g, (n) => boat(n))}</span>`;
+  const hold = s.hold && s.hold.length
+    ? `<div class="splus-buy num"><span class="sp-label">押さえ</span>${s.hold.map(combo).join("")}</div>` : "";
+  return `<section class="splus"><h2>買い目 ${s.hit === true ? mark(true) : ""}</h2>
+    <div class="splus-buy num">${combo(s.shape)}</div>${hold}
+    <div class="commentary">${esc(s.text)}</div>
+    <div class="faint small">${s.judged_at_min}分前のオッズで選んだ買い目。</div></section>`;
 }
 
 /** 確率の表の「標準モデル / 市場基準 / 基準ブレンド」の切り替え */
