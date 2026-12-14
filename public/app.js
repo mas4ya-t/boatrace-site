@@ -732,23 +732,31 @@ function trifectaSection(r) {
       <tbody>${rows}</tbody></table></div>`;
   };
   const tokusen = has("tokusen"), honsen = has("honsen");     // 的中重視は上位の組がほぼ必ず入るので印を出さない
-  const std = tableOf(r.trifecta, (c) => badge(tokusen, "特選", "gold", c) + badge(honsen, "本線", "blue", c));
+  const blendList = r.trifecta_blend;                         // 基準ブレンドの上位 (2026-12-15 から)。あれば本線の印はこちらに付ける
+  // 基準ブレンドの表の本線の印: 締切前は買い目の欄と同じく、記録より新しい版 (picks_live) があればそれ、無ければ記録の版
+  const openRace = r.status === "scheduled" || r.status === "predicted";
+  const honsenB = openRace && r.picks_live ? new Set(r.picks_live.filter((p) => ruleId(p.rule) === "honsen").map((p) => p.combo)) : honsen;
+  const std = tableOf(r.trifecta, (c) => badge(tokusen, "特選", "gold", c) + (blendList ? "" : badge(honsen, "本線", "blue", c)));
   const note = `<div class="faint small">オッズは締切前に最後に取ったもの。期待値 = 確率 × オッズ。組み合わせの横の印はAIの買い目、◎ は的中、× は外れ。</div>`;
   if (!r.trifecta_market) return `<h2>3連単の上位10</h2>${std}${note}`;
   const market = has("market"), s30 = has("market_set30"), evs = has("market_evstar"), ana = has("ana");
   const mkt = tableOf(r.trifecta_market, (c) => badge(evs, "picks", "gold", c) + badge(market, "EV", "", c) + badge(s30, "絞り", "blue", c) + badge(ana, "穴", "", c));
-  // 標準モデルと市場基準を切り替える (押すまで標準モデル)
+  const bld = blendList ? tableOf(blendList, (c) => badge(honsenB, "本線", "blue", c)) : "";
+  // 標準モデル・市場基準・基準ブレンドを切り替える (押すまで標準モデル)
   return `<h2>3連単の上位10</h2>
     <div class="segs tri-segs" role="group" aria-label="確率のモデル">
       <button type="button" class="seg on" data-tri="std" aria-pressed="true">標準モデル</button>
-      <button type="button" class="seg" data-tri="mkt" aria-pressed="false">市場基準</button></div>
+      <button type="button" class="seg" data-tri="mkt" aria-pressed="false">市場基準</button>${blendList ? `
+      <button type="button" class="seg" data-tri="bld" aria-pressed="false">基準ブレンド</button>` : ""}</div>
     <div data-tri-panel="std">${std}</div>
     <div data-tri-panel="mkt" hidden>${mkt}
-      <div class="faint small">市場基準は、締切前に最後に取ったオッズを土台にして、モデルでずれを直した確率。順位は市場基準の確率の順。</div></div>
+      <div class="faint small">市場基準は、締切前に最後に取ったオッズを土台にして、モデルでずれを直した確率。順位は市場基準の確率の順。</div></div>${blendList ? `
+    <div data-tri-panel="bld" hidden>${bld}
+      <div class="faint small">基準ブレンドは、市場基準と標準モデルの確率を混ぜたもの（混ぜ方は締切前に最後に取ったオッズの時刻で決まる）。順位は基準ブレンドの確率の順。本線はこの確率で選ぶ。</div></div>` : ""}
     ${note}`;
 }
 
-/** 確率の表の「標準モデル / 市場基準」の切り替え */
+/** 確率の表の「標準モデル / 市場基準 / 基準ブレンド」の切り替え */
 function bindTriSegs(root) {
   root.addEventListener("click", (e) => {
     const b = e.target.closest("[data-tri]");

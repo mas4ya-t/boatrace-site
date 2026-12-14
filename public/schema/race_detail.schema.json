@@ -1182,6 +1182,22 @@
      "description": "市場基準の確率 (最後に取った締切前オッズが土台、predict/market_base.py) の上位30通り + 市場基準の買い目。rank は市場基準の確率の順位。オッズを取る前・2026-11-25 より前は null",
      "title": "Trifecta Market"
     },
+    "trifecta_blend": {
+     "anyOf": [
+      {
+       "items": {
+        "$ref": "#/$defs/Trifecta"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "基準ブレンドの確率 (市場基準 + 標準モデル、最後に取った締切前オッズの時刻の a・b、market_base.base_blend_probs) の上位30通り + 本線の買い目。rank は基準ブレンドの確率の順位。オッズを取る前・2026-12-15 より前は null",
+     "title": "Trifecta Blend"
+    },
     "weather": {
      "anyOf": [
       {
