@@ -19,13 +19,12 @@ const RULE_INFO = {
   picks_core: { label: "picks_core", desc: "picks のうち、判定したオッズが30倍以下の組だけ。判定: 市場基準モデル（30倍以下の組は補正を強めた確率）。" },
   market: { label: "EV", desc: "締切前（ふつう1分前）のオッズの割に、来やすい組（期待値 > 1、確率1%以上）。判定: 市場基準モデル。" },
   market_set30: { label: "絞り", desc: "期待値の高い順に合計30%まで集めた組を、まとめた期待値が1を超えるレースだけ全部買う。判定: 市場基準モデル。" },
-  hirome: { label: "的中重視", desc: "来やすい順に、確率の合計が50%に届くまで買う。¥3,000 を払戻がそろうように配分。判定: 基準ブレンド（10分前のオッズ。無いときは標準モデル）。" },
   midset: { label: "中穴", desc: "20〜80倍の組から来やすい順に9〜14点のセット。10分前・5分前・1分前のどの時点でも、オッズの割に来やすいと見たレースだけ（1日に1〜2レースほど、無い日もある）。判定: 基準ブレンド。成績は1分前の判定で数える。" },   // 2026-12-15 に「中穴セット」から名前を変えた
   ana: { label: "穴", desc: "100〜300倍で、オッズの割に来やすい組。判定: 市場基準モデル。" },
 };
 const RULE_LABELS = Object.fromEntries(Object.entries(RULE_INFO).map(([k, v]) => [k, v.label]));
 const ruleName = (id) => RULE_LABELS[id] || id;
-const RULE_ORDER = ["tokusen", "market_evstar", "picks_core", "honsen", "market", "market_set30", "hirome", "midset", "ana"];   // 表示の並び (過去の日の JSON もこの順)
+const RULE_ORDER = ["tokusen", "market_evstar", "picks_core", "honsen", "market", "market_set30", "midset", "ana"];   // 表示の並び (過去の日の JSON もこの順)
 const HOME_ORDER = RULE_ORDER.slice(1);   // ホームの欄の並び (特選は買い目がある日だけ一番上)
 const HOME_HIT_RULES = new Set(["market_evstar", "honsen", "market"]);   // ホームに的中したレースの欄を出す買い方 (特選は別の欄)
 const rank = (id) => (RULE_ORDER.includes(id) ? RULE_ORDER.indexOf(id) : 99);
@@ -824,7 +823,7 @@ function picksSection(r, rules) {
   const open = r.status === "scheduled" || r.status === "predicted";
   if (open) for (const p of r.picks_live || []) (liveBy[p.rule] = liveBy[p.rule] || []).push(p);
   const done = r.status === "finished";
-  const BLEND = new Set(["honsen", "hirome"]);
+  const BLEND = new Set(["honsen"]);
   const basisNote = (rule, shown, isLive) => {
     if (!BLEND.has(rule.id) || !r.flags) return "";
     const rec = r.lines_record_basis;
@@ -860,14 +859,8 @@ function picksSection(r, rules) {
       const why = {
         tokusen: ["なし", "上位2点で確率の合計が50%に届きません。"],
         honsen: ["なし", "4点で確率の合計が45%に届きません。"],
-        taiko: ["なし", "この条件に合う買い目はありません。"],
-        taiko_suji: ["なし", "この条件に合う買い目はありません。"],
-        picks: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["なし", "オッズ10倍以下・期待値1.0超の組み合わせはありません。"],
         ana: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["なし", "100〜300倍で、オッズの割に来やすい組はありません。"],
         market: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["なし", "オッズの割に来やすい組（期待値 > 1、確率1%以上）はありません。"],
-        market_mid: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["なし", "市場基準の買い目に11〜20番人気の組み合わせはありません。"],
-        market_6_20: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["なし", "市場基準の買い目に6〜20番人気の組み合わせはありません。"],
-        market_r1: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["なし", "市場基準とH1の両方で期待値1.0超の組み合わせはありません。"],
         market_evstar: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["なし", "期待値が1.1〜1.2の組（確率1%以上）はありません。"],
         picks_core: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["なし", "30倍以下で期待値が1.1〜1.2の組（確率1%以上）はありません。"],
         market_set30: noOdds ? ["オッズ待ち", "締切前のオッズを取ってから判定します。"] : ["なし", "合計30%まで集めた組の期待値が1以下です。"],
@@ -908,21 +901,10 @@ function picksSection(r, rules) {
     const { head, body } = ruleParts(rule);
     return details(rule.label, head, `<div class="muted small">${esc(rule.description)}</div>${body}`);
   };
-  // 対抗は1つにまとめ、開くと「確率順」(taiko) と「筋」(taiko_suji) の2つが並ぶ
-  const SUBS = { taiko: "確率順", taiko_suji: "筋" };
-  const taikoBlock = (rs) => {
-    const parts = rs.map((rule) => ({ rule, ...ruleParts(rule) }));
-    const head = parts.map((x) => `<span class="muted small">${SUBS[x.rule.id]}</span> ${x.head}`).join(" ");
-    const inner = parts.map((x) => `<div class="pick-sub"><h3>${SUBS[x.rule.id]}</h3>
-      <div class="muted small">${esc(x.rule.description)}</div>${x.body}</div>`).join("");
-    return details("対抗", head, inner);
-  };
   const groups = GROUPS.map((g) => {
     const rs = rules.filter((x) => x.group === g.id);
     if (!rs.length) return "";
-    const taiko = rs.filter((x) => x.id in SUBS);
-    const blocks = rs.filter((x) => !(x.id in SUBS) || x.id === "taiko")
-      .map((x) => (x.id === "taiko" && taiko.length > 1 ? taikoBlock(taiko) : ruleBlock(x)));
+    const blocks = rs.map(ruleBlock);
     return `<h2>${g.title}</h2><div class="muted small">${g.note}</div>
       ${blocks.join("")}`;
   }).join("");

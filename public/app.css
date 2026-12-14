@@ -430,8 +430,6 @@ details.pick-rule .pr-name { font-weight: 700; }
 details.pick-rule .pr-head { margin-left: auto; font-size: .88rem; white-space: nowrap; }
 details.pick-rule[open] { padding-bottom: 8px; }
 /* 対抗: 1つの折りたたみの中に「確率順」「筋」 */
-.pick-sub { border-top: 1px dashed var(--line); margin-top: 8px; padding-top: 6px; }
-.pick-sub h3 { font-size: .95rem; margin: 0 0 2px; }
 details.pick-rule .pr-head { white-space: normal; text-align: right; }
 
 /* ─── 6艇の中で一番良い (緑)・一番悪い (赤) のセル ─── */
