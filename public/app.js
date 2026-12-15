@@ -756,7 +756,7 @@ function trifectaSection(r) {
 }
 
 /** S+ (2026-12-15 から、表示だけ。12-16 から形の種類を増やした S++): 形と押さえ、展開と根拠の文。数字は艇番の色の四角、組の途中では折り返さない。
- *  2本立て (「・」でつないだ2つの形) は2つに分けて出す。オッズを取るたび (10分前 → 5分前 → 1分前) に上書きされ、残るのは最後の版 */
+ *  2本立て (「・」でつないだ2つの形) は2つに分けて出す。形の種類の名前は出さない。オッズを取るたび (10分前 → 5分前 → 1分前) に上書きされ、残るのは最後の版 */
 function splusSection(r) {
   const s = r.splus;
   if (!s) return "";
@@ -764,7 +764,7 @@ function splusSection(r) {
   const hold = s.hold && s.hold.length
     ? `<div class="splus-buy num"><span class="sp-label">押さえ</span>${s.hold.map(combo).join("")}</div>` : "";
   return `<section class="splus"><h2>買い目 ${s.hit === true ? mark(true) : ""}</h2>
-    <div class="splus-buy num">${s.shape.split("・").map(combo).join("")}${s.kind ? `<span class="sp-label">${esc(s.kind)}</span>` : ""}</div>${hold}
+    <div class="splus-buy num">${s.shape.split("・").map(combo).join("")}</div>${hold}
     <div class="commentary">${esc(s.text)}</div>
     <div class="faint small">${s.judged_at_min}分前のオッズで選んだ買い目。</div></section>`;
 }
