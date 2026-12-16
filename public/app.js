@@ -13,14 +13,14 @@ const MAIN_RULE = "market_evstar";   // 一覧の「買」・上のほうで強�
 const HIDDEN_RULES = new Set(["market_mid", "market_wide", "taiko_suji", "market_6_20", "picks", "taiko", "market_r1", "hirome"]);   // hirome (的中重視) は 2026-12-15 にやめた
 // 買い方の表示名と1行の説明 (2026-11-29 に名前を変えた。id と条件は同じ)。過去の日の JSON も、この名前・説明で出す
 const RULE_INFO = {
-  tokusen: { label: "特選", desc: "めったに出ない。来やすい上位2点だけで確率の合計が50%に届くレースだけに出す。判定: 標準モデル。" },
-  honsen: { label: "本線", desc: "来やすい順に4点まで。確率の合計が45%に届くレースで出す。判定: 基準ブレンド（5分前のオッズ。無いときは10分前、どちらも無いときは標準モデル。12-15 までは10分前）。" },
-  market_evstar: { label: "picks", desc: "期待値（確率 × オッズ）が1.1〜1.2の組（確率1%以上）。判定: 市場基準モデル（30倍以下の組は補正を強めた確率）。" },
-  picks_core: { label: "picks_core", desc: "picks のうち、判定したオッズが30倍以下の組だけ。判定: 市場基準モデル（30倍以下の組は補正を強めた確率）。" },
-  market: { label: "EV", desc: "締切前（ふつう1分前）のオッズの割に、来やすい組（期待値 > 1、確率1%以上）。判定: 市場基準モデル。" },
-  market_set30: { label: "絞り", desc: "期待値の高い順に合計30%まで集めた組を、まとめた期待値が1を超えるレースだけ全部買う。判定: 市場基準モデル。" },
-  midset: { label: "中穴", desc: "20〜80倍の組から来やすい順に9〜14点のセット。10分前・5分前・1分前のどの時点でも、オッズの割に来やすいと見たレースだけ（1日に1〜2レースほど、無い日もある）。判定: 基準ブレンド。成績は1分前の判定で数える。" },   // 2026-12-15 に「中穴セット」から名前を変えた
-  ana: { label: "穴", desc: "80倍以上で、オッズの割に来やすい組。判定: 市場基準モデル。" },
+  tokusen: { label: "特選", desc: "上位2点で50%に届くレースだけ。" },
+  honsen: { label: "本線", desc: "4点までで45%に届くレースだけ。" },
+  market_evstar: { label: "picks", desc: "期待値1.1〜1.2の組。" },
+  picks_core: { label: "picks_core", desc: "picks のうち30倍以下。" },
+  market: { label: "EV", desc: "期待値が1を超える組。" },
+  market_set30: { label: "絞り", desc: "期待値の高い順に30%分。まとめて期待値1超えなら買う。" },
+  midset: { label: "中穴", desc: "20〜80倍。" },   // 2026-12-15 に「中穴セット」から名前を変えた
+  ana: { label: "穴", desc: "80倍以上。" },
 };
 const RULE_LABELS = Object.fromEntries(Object.entries(RULE_INFO).map(([k, v]) => [k, v.label]));
 const ruleName = (id) => RULE_LABELS[id] || id;
@@ -196,7 +196,6 @@ async function pageHome() {
   main.innerHTML = `
     <section class="hero">
       <h1>ボートレース予想</h1>
-      <p class="muted">全場・全レースの展開と3連単の確率を、予想しています。</p>
     </section>
     <section class="home-sec today">
       <h2>${isToday ? "今日" : "最新"} <span class="muted small">${fmtDate(date)}</span></h2>
@@ -552,7 +551,6 @@ const rankCols = (spec) => spec.map(([vals, higher, keys]) => rankClasses(vals, 
 
 let BASE = null;   // baselines.json (レース詳細で読む。コースの平均との差で比べるのに使う)
 const SHOW_OWN_STATS = true;    // 独自集計 (コースと節の成績・決まり手・展開別の相手) を出すか。出すときも、押すまで閉じておく
-const RANK_NOTE = `<span class="cbest legend-chip">緑</span> = 6艇の中で一番良い、<span class="cgood legend-chip">薄い緑</span> = 2番目、<span class="cworst legend-chip">赤</span> = 一番悪い`;
 
 function entriesSection(r) {
   const es = r.entries || [];
@@ -563,7 +561,6 @@ function entriesSection(r) {
   const nz = (x) => (isNum(x) && x !== 0 ? x : null);                  // 0 は「データなし」
   const col = (f) => es.map(f);
   const mkt = (x) => (isNum(x) ? `<div class="faint small">(${pct(x)})</div>` : "");   // 市場基準モデルの確率
-  const hasMkt = es.some((e) => isNum(e.p_win_market));
   const [cWin, cTop3, cExh, cNat, cLoc, cMot] = rankCols([
     [col((e) => e.p_win), true],
     [col((e) => e.p_top3), true],
@@ -593,8 +590,7 @@ function entriesSection(r) {
       <thead><tr><th class="sticky">艇・選手</th>${finished ? '<th class="r">着</th>' : ""}<th class="r">1着</th><th class="r">3着内</th>
         <th class="r">予測<br>コース</th><th class="r">展示<br>タイム</th><th class="r">全国<br>勝率</th><th class="r">当地<br>勝率</th>
         <th class="r">モーター<br>2連%</th></tr></thead>
-      <tbody>${rows}</tbody></table></div>
-    <div class="faint small">${RANK_NOTE}。1着・3着内は標準モデルの確率${hasMkt ? "、かっこ内は市場基準モデル（最後に取った締切前オッズが土台）の確率" : ""}。</div>`;
+      <tbody>${rows}</tbody></table></div>`;
   return `<h2>出走表</h2>${entryLine}${table}${SHOW_OWN_STATS ? ownTables(es, courseOf) : ""}`;
 }
 
@@ -650,9 +646,7 @@ function ownTables(es, courseOf) {
     <div class="table-wrap entry-table"><table>
       <thead><tr><th class="sticky">艇・選手</th><th class="r">予測<br>コース</th><th class="r">そのコースの<br>1着率</th><th class="r">3連対率</th>
         <th class="r">平均ST</th><th class="r">出走</th><th class="r">ST の<br>ばらつき σ</th><th class="r">節の<br>平均着順</th><th class="r">節の<br>平均ST</th><th class="r">節の<br>出走</th></tr></thead>
-      <tbody>${rowsA}</tbody></table></div>
-    <div class="faint small">${RANK_NOTE}。直近1年。そのコースの成績は、そのコースの全選手の平均との差で比べる。
-      σ は本番の ST のばらつきで、小さいほどスタートが安定。ST・σ・平均着順は小さいほど良い。出走 ${LOW_RUNS} 未満・平均値で補った σ は薄く表示し、比べない。節は前日まで。</div>`;
+      <tbody>${rowsA}</tbody></table></div>`;
 
   // 決まり手: 1コースの艇は「やられる側」の率で意味が違うので、2〜6コースの艇だけで比べる
   const pats = withStats.map((e) => Object.fromEntries((e.stats.pattern || []).map((p) => [OLD_LABELS[p.label] || p.label, p])));
@@ -684,9 +678,7 @@ function ownTables(es, courseOf) {
   const tableB = `<h3>決まり手</h3>
     <div class="table-wrap entry-table"><table>
       <thead><tr><th class="sticky">艇・選手</th><th class="r">予測<br>コース</th>${PATTERN_COLS.map(([, , , h]) => `<th class="r">${h}</th>`).join("")}</tr></thead>
-      <tbody>${rowsB}</tbody></table></div>
-    <div class="faint small">${RANK_NOTE}。1コースの艇は逃げ率と、差され・まくられ・まくり差されの率。
-      2〜6コースの艇は逃し率と、差し・まくり・まくり差しで勝った率、1コースが逃げたときに2着・3着に来た率。</div>`;
+      <tbody>${rowsB}</tbody></table></div>`;
 
   const partners = withStats.map((e) => {
     const html = partnersHtml(e.stats);
@@ -716,8 +708,7 @@ function partnersHtml(s) {
           <tr><td class="muted">3着</td>${p.third.map((x) => heat(x.rate, top3)).join("")}</tr>
         </tbody></table></div>`;
   };
-  return `${won.map(partnerTable).join("")}
-    <div class="faint small">この選手がその展開で勝ったとき、2着・3着がそのコースだった割合。見出しの数字はコース。${LOW_WINS}回未満は薄く表示。</div>`;
+  return won.map(partnerTable).join("");
 }
 
 function trifectaSection(r) {
@@ -737,8 +728,7 @@ function trifectaSection(r) {
   };
   const blendList = r.trifecta_blend;                         // 基準ブレンドの上位 (2026-12-15 から)
   const std = tableOf(r.trifecta);
-  const note = `<div class="faint small">オッズは締切前に最後に取ったもの。期待値 = 確率 × オッズ。◎ は的中、× は外れ。</div>`;
-  if (!r.trifecta_market) return `<h2>3連単の上位10</h2>${std}${note}`;
+  if (!r.trifecta_market) return `<h2>3連単の上位10</h2>${std}`;
   const mkt = tableOf(r.trifecta_market);
   const bld = blendList ? tableOf(blendList) : "";
   // 標準モデル・市場基準・基準ブレンドを切り替える (押すまで標準モデル)
@@ -748,11 +738,8 @@ function trifectaSection(r) {
       <button type="button" class="seg" data-tri="mkt" aria-pressed="false">市場基準</button>${blendList ? `
       <button type="button" class="seg" data-tri="bld" aria-pressed="false">基準ブレンド</button>` : ""}</div>
     <div data-tri-panel="std">${std}</div>
-    <div data-tri-panel="mkt" hidden>${mkt}
-      <div class="faint small">市場基準は、締切前に最後に取ったオッズを土台にして、モデルでずれを直した確率。順位は市場基準の確率の順。</div></div>${blendList ? `
-    <div data-tri-panel="bld" hidden>${bld}
-      <div class="faint small">基準ブレンドは、市場基準と標準モデルの確率を混ぜたもの（混ぜ方は締切前に最後に取ったオッズの時刻で決まる）。順位は基準ブレンドの確率の順。</div></div>` : ""}
-    ${note}`;
+    <div data-tri-panel="mkt" hidden>${mkt}</div>${blendList ? `
+    <div data-tri-panel="bld" hidden>${bld}</div>` : ""}`;
 }
 
 /** S+ (2026-12-15 から、表示だけ。12-16 から形の種類を増やした S++): 形と押さえ、展開と根拠の文。数字は艇番の色の四角、組の途中では折り返さない。
@@ -765,8 +752,7 @@ function splusSection(r) {
     ? `<div class="splus-buy num"><span class="sp-label">押さえ</span>${s.hold.map(combo).join("")}</div>` : "";
   return `<section class="splus"><h2>買い目 ${s.hit === true ? mark(true) : ""}</h2>
     <div class="splus-buy num">${s.shape.split("・").map(combo).join("")}</div>${hold}
-    <div class="commentary">${esc(s.text)}</div>
-    <div class="faint small">${s.judged_at_min}分前のオッズで選んだ買い目。</div></section>`;
+    <div class="commentary">${esc(s.text)}</div></section>`;
 }
 
 /** 確率の表の「標準モデル / 市場基準 / 基準ブレンド」の切り替え */
@@ -816,35 +802,17 @@ function picksSection(r, rules) {
   if (open) for (const p of r.picks_live || []) (liveBy[p.rule] = liveBy[p.rule] || []).push(p);
   const done = r.status === "finished";
   const BLEND = new Set(["honsen"]);
-  const basisNote = (rule, shown, isLive) => {
-    if (!BLEND.has(rule.id) || !r.flags) return "";
-    const rec = r.lines_record_basis;
-    const recMin = r.lines_record_min;                           // 記録にした版のオッズの、締切までの分 (2026-12-16 から)
-    const recWhen = isNum(recMin) ? `${Math.round(recMin)}分前` : "10分前";
-    const t5 = isNum(recMin) && recMin >= 8 && open;          // 10分前の版を仮に記録中。5分前のオッズで選び直す
-    let t;
-    if (isLive) {
-      const m = shown[0]?.judged_at_min;
-      t = `確率: 基準ブレンド（${isNum(m) ? `${m}分前` : "締切前"}）。成績に数えるのは${rec === "base_blend" ? `${recWhen}の基準ブレンド` : "標準モデル"}の版。`;
-    } else if (rec === "base_blend") t = t5 ? `確率: 基準ブレンド（${recWhen}、市場基準 + 標準モデル）。5分前のオッズを取ったら選び直し、その版を成績に数える。`
-      : `確率: 基準ブレンド（${recWhen}、市場基準 + 標準モデル）。この版を成績に数える。`;
-    else if (rec === "standard") t = "確率: 標準モデル（締切前のオッズでの基準ブレンドの版が無かったので、標準モデルの版を成績に数える）。";
-    else if (!(r.odds_snapshots || []).length && r.close_at >= "2026-11-29") t = "確率: 標準モデル（12分前の予想時）。オッズを取ったら基準ブレンドで選び直す。";
-    else t = "確率: 標準モデル。";
-    return `<div class="faint small">${t}</div>`;
-  };
   const ruleParts = (rule) => {
     const isLive = BLEND.has(rule.id) && Object.keys(liveBy).length > 0;
     const ps = (isLive ? liveBy[rule.id] : byRule[rule.id]) || [];
     // 中穴セット (2026-12-11 から): 10分前 → 5分前 → 1分前 の判定のたびに上書き。文章 (確率・S は出さない) とまとめた表記
     const ms = rule.id === "midset" ? r.midset : null;
-    const msNote = ms ? `<div class="faint small">${isNum(ms.judged_at_min) ? `${ms.judged_at_min}分前の判定` : "判定"}${open ? "（締切までに5分前・1分前で判定し直します）" : ""}。成績は最後（ふつう1分前）の判定で数えます。</div>` : "";
     const msText = ms && ms.text ? `<div class="pick-text small" style="white-space:pre-line">${esc(ms.text)}</div>` : "";
-    const note = basisNote(rule, ps, isLive) + msNote + msText;
+    const note = msText;
     const isVerify = rule.group === "verify";
     let body, head;
     if (!r.flags) {
-      body = `<p class="muted small">予想の後に判定します。</p>`;
+      body = "";
       head = `<span class="muted">予想前</span>`;
     } else if (!ps.length) {
       const noOdds = !(r.odds_snapshots || []).length;
@@ -860,21 +828,19 @@ function picksSection(r, rules) {
           : ms.n ? ["なし", `セット（${ms.n}点 ${ms.notation || ""}）は作れたが、10分前・5分前・1分前のどこかで基準に届きませんでした。`]
           : ["なし", "20〜80倍の組が9点に満たないので、セットが作れません。"],
       }[rule.id] || ["なし", "この条件に合う買い目はありません。"];
-      body = `${note}<p class="muted small">${why[1]}</p>`;
+      body = note;                                         // 買い目が無い理由の文は出さない (2026-12-17)
       head = `<span class="muted">${why[0]}</span>`;
     } else {
       const stake = ps.reduce((a, p) => a + p.stake, 0);
       const pay = ps.reduce((a, p) => a + (p.payout || 0), 0);
       const hits = ps.filter((p) => p.hit).length;
       const settled = done && ps.every((p) => p.hit != null);
-      const prop = ps.some((p) => p.proportional);
-      const propNote = prop ? `<div class="faint small">オッズが低いので確率に比例して配分しています。</div>` : "";
       head = `<span class="num">${ps.length}点・${yen(stake)}</span>`
         + (settled ? (hits ? ` <span class="mark hit">◎ ${yen(pay)}</span>` : ' <span class="mark miss">×</span>') : "");
       const sum = settled
         ? `<div class="pick-sum ${hits ? "is-hit" : ""}">${ps.length}点・${yen(stake)} → 払戻 <b>${yen(pay)}</b>（${yenSigned(pay - stake)}）</div>`
         : `<div class="pick-sum">${ps.length}点・${yen(stake)}</div>`;
-      body = `${note}${sum}${propNote}<div class="table-wrap"><table>
+      body = `${note}${sum}<div class="table-wrap"><table>
         <thead><tr><th>組み合わせ</th><th class="r">確率</th><th class="r">オッズ</th>${isVerify ? '<th class="r">期待値</th>' : ""}<th class="r">金額</th><th class="r">判定</th><th></th><th class="r">払戻</th></tr></thead>
         <tbody>${ps.map((p) => `<tr class="${p.hit ? "is-hit" : ""}">
           <td class="num">${esc(p.combo)}</td><td class="r num">${pct(p.prob, 2)}</td><td class="r num">${odds(p.odds)}</td>
@@ -915,8 +881,7 @@ function resultSection(r) {
       <span class="k">モデルの予想</span><span class="num">${isNum(x.model_rank) ? `${x.model_rank}位` : "—"}（${pct(x.model_prob, 2)}）</span>
       <span class="k">市場の確率</span><span class="num">${pct(x.market_prob, 2)}</span>
       ${x.refunded ? `<span class="k">返還</span><span>${boats(x.refunded_boats)}</span>` : ""}
-    </div>
-    <div class="faint small">市場の確率は、締切前に最後に取ったオッズから計算。</div>`;
+    </div>`;
 }
 
 function commentarySection(r) {
@@ -942,7 +907,7 @@ async function pageStats() {
   const ids = (index.stats_files || []).filter((id) => FUN_IDS.includes(id));
   if (!ids.length) return showEmpty(main);
   const files = await Promise.all(ids.map((id) => getJSON(`data/stats/${id}.json`).then(dropRetired).catch(() => null)));
-  let html = `<h1>成績</h1><h2>AIの成績</h2><p class="muted small">回収率より「どんな当たり方をするか」を見るための記録です。</p>`;
+  let html = `<h1>成績</h1><h2>AIの成績</h2>`;
   files.forEach((f, i) => {
     if (f) html += statsBlock(f, false, ids[i] === "fun");
   });
@@ -958,20 +923,16 @@ async function pageStats() {
 function statsBlock(f, isSummary, isFun = false) {
   const meta = `<div class="stats-meta">
       ${f.description ? `<p>${esc(f.description)}</p>` : ""}
-      <p class="faint">期間: ${esc(f.period)}　出典: <span class="num">${esc(f.source)}</span></p>
+      <p class="faint">期間: ${esc(f.period)}</p>
       ${f.note && !isSummary ? `<p>${esc(f.note)}</p>` : ""}
     </div>`;
-  const kinds = isSummary ? `<ul class="row-kinds muted">
-      <li><b>確定オッズでの試算</b>（2025年・2026年1〜7月）: 締切後に決まるオッズで計算した過去の検証。実際にはこのオッズでは買えないので、有利に出ている。</li>
-      <li><b>締切前オッズでの実績</b>（このサイトの picks）: 締切前に最後に取ったオッズで判定した、実際に買える時点の記録。上の2行とは別の数字。</li>
-    </ul>` : "";
   const table = isSummary ? summaryCards(f) : isFun ? funCards(f) : f.id === "fun_daily" ? "" : statsTable(f);   // 日付ごとの資金はグラフだけ
   const charts = (f.charts || []).map((c) => (c.unit === "yen" ? (c.type === "line" ? yenLineChart(f, c) : barChart(f, c)) : lineChart(f, c))).join("");
   const findings = "";                                       // 「読み取れたこと」は出さない (2026-11-15)
   const sup = (f.superseded || []).map((x) => `<div class="superseded"><b>訂正</b> ${esc(x)}</div>`).join("");
   return `<details class="stats-block" id="${esc(f.id)}"${isSummary || isFun || f.id === "fun_monthly" || f.id === "fun_daily" ? " open" : ""}>
     <summary>${esc(f.title)}</summary>
-    ${meta}${kinds}${table}${charts}${findings}${sup}
+    ${meta}${table}${charts}${findings}${sup}
   </details>`;
 }
 
@@ -1029,7 +990,7 @@ function funCards(f) {
     const none = !r.races;
     return `<div class="fun-card">
       <div class="sum-label">${esc(r.rule)}</div>
-      <div class="faint small">${esc(r.description || "")}</div>
+      <div class="faint small">${esc(RULE_INFO[r.id]?.desc || "")}</div>
       ${none ? `<div class="big faint">記録中</div>` : `
       <div class="fun-facts">
         <div><span class="muted small">的中率</span><b class="num">${pct(r.race_hit_rate)}</b><span class="faint small num">${int(r.races)}レース</span></div>
