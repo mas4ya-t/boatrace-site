@@ -937,22 +937,14 @@ async function pageStats() {
   } catch {
     return showEmpty(main);
   }
-  const ids = index.stats_files || [];
+  // 「AIの成績」だけを出す (過去の検証・分析の表は 2026-12-16 にやめた)
+  const FUN_IDS = ["fun", "fun_daily", "fun_monthly"];
+  const ids = (index.stats_files || []).filter((id) => FUN_IDS.includes(id));
   if (!ids.length) return showEmpty(main);
-  const files = await Promise.all(ids.map((id) => getJSON(`data/stats/${id}.json`)
-    .then((f) => (["fun", "fun_daily", "fun_monthly", "rules"].includes(id) ? dropRetired(f) : f)).catch(() => null)));
-  const FUN_IDS = new Set(["fun", "fun_daily", "fun_monthly", "rules"]);
-  let html = `<h1>成績</h1>`, lastGroup = null;
+  const files = await Promise.all(ids.map((id) => getJSON(`data/stats/${id}.json`).then(dropRetired).catch(() => null)));
+  let html = `<h1>成績</h1><h2>AIの成績</h2><p class="muted small">回収率より「どんな当たり方をするか」を見るための記録です。</p>`;
   files.forEach((f, i) => {
-    if (!f) return;
-    const g = FUN_IDS.has(ids[i]) ? "fun" : "verify";
-    if (g !== lastGroup) {
-      html += g === "fun"
-        ? `<h2>AIの成績</h2><p class="muted small">回収率より「どんな当たり方をするか」を見るための記録と、過去のレースでの試算です。</p>`
-        : `<h2>分析</h2><p class="muted small">モデルと市場についての過去の分析です。</p>`;
-      lastGroup = g;
-    }
-    html += statsBlock(f, ids[i] === "summary", ids[i] === "fun");
+    if (f) html += statsBlock(f, false, ids[i] === "fun");
   });
   main.innerHTML = html;
   // stats.html#terrain のように、URL の # で開くブロックを指定できる (共有用)
