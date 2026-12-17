@@ -903,7 +903,7 @@ async function pageStats() {
     return showEmpty(main);
   }
   // 「AIの成績」だけを出す (過去の検証・分析の表は 2026-12-16 にやめた)
-  const FUN_IDS = ["fun", "fun_daily", "fun_monthly"];
+  const FUN_IDS = ["fun", "fun_daily", "fun_monthly", "fun_monthly_roi"];
   const ids = (index.stats_files || []).filter((id) => FUN_IDS.includes(id));
   if (!ids.length) return showEmpty(main);
   const files = await Promise.all(ids.map((id) => getJSON(`data/stats/${id}.json`).then(dropRetired).catch(() => null)));
@@ -930,7 +930,7 @@ function statsBlock(f, isSummary, isFun = false) {
   const charts = (f.charts || []).map((c) => (c.unit === "yen" ? (c.type === "line" ? yenLineChart(f, c) : barChart(f, c)) : lineChart(f, c))).join("");
   const findings = "";                                       // 「読み取れたこと」は出さない (2026-11-15)
   const sup = (f.superseded || []).map((x) => `<div class="superseded"><b>訂正</b> ${esc(x)}</div>`).join("");
-  return `<details class="stats-block" id="${esc(f.id)}"${isSummary || isFun || f.id === "fun_monthly" || f.id === "fun_daily" ? " open" : ""}>
+  return `<details class="stats-block" id="${esc(f.id)}"${isSummary || isFun || f.id === "fun_monthly" || f.id === "fun_monthly_roi" || f.id === "fun_daily" ? " open" : ""}>
     <summary>${esc(f.title)}</summary>
     ${meta}${table}${charts}${findings}${sup}
   </details>`;
