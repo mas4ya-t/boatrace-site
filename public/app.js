@@ -903,7 +903,7 @@ async function pageStats() {
     return showEmpty(main);
   }
   // 「AIの成績」だけを出す (過去の検証・分析の表は 2026-12-16 にやめた)
-  const FUN_IDS = ["fun", "fun_daily", "fun_monthly", "fun_monthly_roi"];
+  const FUN_IDS = ["fun", "fun_daily", "fun_monthly"];
   const ids = (index.stats_files || []).filter((id) => FUN_IDS.includes(id));
   if (!ids.length) return showEmpty(main);
   const files = await Promise.all(ids.map((id) => getJSON(`data/stats/${id}.json`).then(dropRetired).catch(() => null)));
@@ -918,17 +918,14 @@ async function pageStats() {
   const fun = files[ids.indexOf("fun")];
   if (fun && byMonth?.rows?.length) {
     const months = [...new Set(byMonth.rows.map((r) => r.month))];
-    const src = Object.fromEntries(byMonth.rows.map((r) => [r.month, r.source]));
     const show = (m) => {
       const rows = m ? byMonth.rows.filter((r) => r.month === m) : fun.rows;
       $("#fun-cards").innerHTML = funCards({ rows });
       $("#fun .stats-meta .faint").textContent = m ? `期間: ${m}` : `期間: ${fun.period}`;
-      $("#fun-month-note").textContent = m && src[m] === "後から判定"
-        ? "この月は今のルールで後から判定した値です（オッズは 11-09 まで murao、11-10 から自分で取った値。中穴は判定できません。条件をこの期間で決めたので良く出やすい）。" : "";
       document.querySelectorAll("#fun-months .chip").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.m === (m || ""))));
     };
     $("#fun-months").innerHTML = [`<button class="chip" data-m="" aria-pressed="true">全期間</button>`,
-      ...months.map((m) => `<button class="chip" data-m="${esc(m)}" aria-pressed="false">${esc(m.replace(/^(\d+)-0?(\d+)$/, "$1年$2月"))}${src[m] === "後から判定" ? "*" : ""}</button>`)].join("");
+      ...months.map((m) => `<button class="chip" data-m="${esc(m)}" aria-pressed="false">${esc(m.replace(/^(\d+)-0?(\d+)$/, "$1年$2月"))}</button>`)].join("");
     $("#fun-months").addEventListener("click", (e) => {
       const c = e.target.closest(".chip");
       if (c) show(c.dataset.m || null);
@@ -951,13 +948,13 @@ function statsBlock(f, isSummary, isFun = false, byMonth = null) {
       ${f.note && !isSummary ? `<p>${esc(f.note)}</p>` : ""}
     </div>`;
   const funMonths = byMonth?.rows?.length
-    ? `<div class="chips" id="fun-months"></div><p class="muted small" id="fun-month-note"></p>` : "";
+    ? `<div class="chips" id="fun-months"></div>` : "";
   const table = isSummary ? summaryCards(f) : isFun ? `${funMonths}<div id="fun-cards">${funCards(f)}</div>`
     : f.id === "fun_daily" ? "" : statsTable(f);   // 日付ごとの資金はグラフだけ
   const charts = (f.charts || []).map((c) => (c.unit === "yen" ? (c.type === "line" ? yenLineChart(f, c) : barChart(f, c)) : lineChart(f, c))).join("");
   const findings = "";                                       // 「読み取れたこと」は出さない (2026-11-15)
   const sup = (f.superseded || []).map((x) => `<div class="superseded"><b>訂正</b> ${esc(x)}</div>`).join("");
-  return `<details class="stats-block" id="${esc(f.id)}"${isSummary || isFun || f.id === "fun_monthly" || f.id === "fun_monthly_roi" || f.id === "fun_daily" ? " open" : ""}>
+  return `<details class="stats-block" id="${esc(f.id)}"${isSummary || isFun || f.id === "fun_monthly" || f.id === "fun_daily" ? " open" : ""}>
     <summary>${esc(f.title)}</summary>
     ${meta}${table}${charts}${findings}${sup}
   </details>`;
