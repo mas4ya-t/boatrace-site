@@ -21,17 +21,21 @@ const RULE_INFO = {
   market_set30: { label: "絞り", desc: "期待値の高い順に30%分。まとめて期待値1超えなら買う。" },
   midset: { label: "中穴", desc: "20〜80倍。" },   // 2026-12-15 に「中穴セット」から名前を変えた
   ana: { label: "穴", desc: "80倍以上。" },
+  selection: { label: "selection", desc: "全レースで一番上の買い目を1点100円。" },   // 2026-12-18 から。成績のページだけに出す (STATS_ONLY)
 };
 const RULE_LABELS = Object.fromEntries(Object.entries(RULE_INFO).map(([k, v]) => [k, v.label]));
 const ruleName = (id) => RULE_LABELS[id] || id;
-const RULE_ORDER = ["tokusen", "market_evstar", "picks_core", "honsen", "market", "market_set30", "midset", "ana"];   // 表示の並び (過去の日の JSON もこの順)
-const HOME_ORDER = RULE_ORDER.slice(1);   // ホームの欄の並び (特選は買い目がある日だけ一番上)
+const RULE_ORDER = ["tokusen", "market_evstar", "picks_core", "honsen", "market", "market_set30", "midset", "ana", "selection"];
+// 成績のページにだけ出す買い方 (レースのページ・一覧・ホームには出さない。selection は各レースの一番上の買い目そのもの)
+const STATS_ONLY = new Set(["selection"]);
+const PAGE_HIDDEN = new Set([...HIDDEN_RULES, ...STATS_ONLY]);   // 表示の並び (過去の日の JSON もこの順)
+const HOME_ORDER = RULE_ORDER.slice(1).filter((id) => !STATS_ONLY.has(id));   // ホームの欄の並び (特選は買い目がある日だけ一番上)
 const HOME_HIT_RULES = new Set(["market_evstar", "honsen", "market"]);   // ホームに的中したレースの欄を出す買い方 (特選は別の欄)
 // 買い方ごとの印の色 (app.css の .badge.pick.<色>)
 const RULE_COLOR = { tokusen: "gold", market_evstar: "", picks_core: "purple", honsen: "blue", market: "teal", market_set30: "orange", midset: "green", ana: "red" };
 const ruleColor = (id) => RULE_COLOR[id] ?? "gray";
 const rank = (id) => (RULE_ORDER.includes(id) ? RULE_ORDER.indexOf(id) : 99);
-const shownRules = (rules) => (rules || []).filter((x) => !HIDDEN_RULES.has(x.id))
+const shownRules = (rules) => (rules || []).filter((x) => !PAGE_HIDDEN.has(x.id))
   .map((x) => (RULE_INFO[x.id] ? { ...x, label: RULE_INFO[x.id].label, description: RULE_INFO[x.id].desc } : x))
   .sort((a, b) => rank(a.id) - rank(b.id));
 // id の無い古い stats/fun.json・rules.json 用 (表示名で外す・新しい名前に読み替える)
@@ -162,7 +166,7 @@ async function pageHome() {
   };
   const tokRows = await ruleRows("tokusen");
   // 当たった買い方と払戻 (一覧の picks_by_rule)。買い方ごとの欄 (HOME_ORDER) と、予想の3連単1位の的中
-  const hitsOf = (r, keep) => Object.entries(r.picks_by_rule || {}).filter(([id, v]) => v.hits && keep(id) && !HIDDEN_RULES.has(id))
+  const hitsOf = (r, keep) => Object.entries(r.picks_by_rule || {}).filter(([id, v]) => v.hits && keep(id) && !PAGE_HIDDEN.has(id))
     .map(([id, v]) => ({ name: ruleName(id), payout: v.payout || 0 }));
   const collect = (fn) => races.map((r) => ({ r, won: fn(r) })).filter((x) => x.won.length)
     .map((x) => ({ ...x, payout: x.won.reduce((a, w) => a + w.payout, 0) })).sort((a, b) => b.payout - a.payout);
@@ -417,7 +421,7 @@ function daySummary(races, isToday, isOpen, rules, plOpen = true) {
     x.done ? `（結果 ${x.done}レース・的中 <b class="num">${x.hits}</b>${roiOf(x)}）` : ""}</div>`;
   const next = isToday ? races.filter(isOpen)[0] : null;
   // 全部の買い方の収支 (結果の出たレースだけ)。並びは一覧 JSON の pick_rules の順 (合計は出さない)
-  const ids = rules?.length ? rules.map((x) => x.id) : [...new Set(races.flatMap((r) => Object.keys(r.picks_by_rule || {})))].filter((id) => !HIDDEN_RULES.has(id));
+  const ids = rules?.length ? rules.map((x) => x.id) : [...new Set(races.flatMap((r) => Object.keys(r.picks_by_rule || {})))].filter((id) => !PAGE_HIDDEN.has(id));
   const label = Object.fromEntries((rules || []).map((x) => [x.id, x.label]));
   const pl = ids.map((id) => ({ id, name: label[id] || id, ...byRace(id) })).filter((x) => x.count);
   const tot = pl.reduce((a, x) => ({ stake: a.stake + x.stake, payout: a.payout + x.payout }), { stake: 0, payout: 0 });
