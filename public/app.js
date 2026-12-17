@@ -10,7 +10,7 @@ const GROUPS = [
 const ruleId = (r) => r;
 const MAIN_RULE = "market_evstar";   // 一覧の「買」・上のほうで強調する買い方 = picks (predict/picks.py の MAIN_RULE。11-29 に一度 EV、11-28 までは旧 picks)
 // 記録をやめた買い方。古い JSON に残っていても表示・集計しない (picks・対抗・R1・1%以上は 2026-11-28 まで。データは消していない)
-const HIDDEN_RULES = new Set(["market_mid", "market_wide", "taiko_suji", "market_6_20", "picks", "taiko", "market_r1", "hirome"]);   // hirome (的中重視) は 2026-12-15 にやめた
+const HIDDEN_RULES = new Set(["market_mid", "market_wide", "taiko_suji", "market_6_20", "picks", "taiko", "market_r1", "hirome", "market_set30"]);   // hirome (的中重視) は 2026-12-15、market_set30 (絞り) は 2026-12-18 にやめた
 // 買い方の表示名と1行の説明 (2026-11-29 に名前を変えた。id と条件は同じ)。過去の日の JSON も、この名前・説明で出す
 const RULE_INFO = {
   tokusen: { label: "特選", desc: "上位2点で50%に届くレースだけ。" },
