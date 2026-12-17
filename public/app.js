@@ -907,11 +907,35 @@ async function pageStats() {
   const ids = (index.stats_files || []).filter((id) => FUN_IDS.includes(id));
   if (!ids.length) return showEmpty(main);
   const files = await Promise.all(ids.map((id) => getJSON(`data/stats/${id}.json`).then(dropRetired).catch(() => null)));
+  // 「AIの成績」のカードを月ごとに切り替える (stats/fun_by_month.json、行 = 月 × 買い方)
+  const byMonth = (index.stats_files || []).includes("fun_by_month")
+    ? await getJSON("data/stats/fun_by_month.json").then(dropRetired).catch(() => null) : null;
   let html = `<h1>成績</h1><h2>AIの成績</h2>`;
   files.forEach((f, i) => {
-    if (f) html += statsBlock(f, false, ids[i] === "fun");
+    if (f) html += statsBlock(f, false, ids[i] === "fun", ids[i] === "fun" ? byMonth : null);
   });
   main.innerHTML = html;
+  const fun = files[ids.indexOf("fun")];
+  if (fun && byMonth?.rows?.length) {
+    const months = [...new Set(byMonth.rows.map((r) => r.month))];
+    const src = Object.fromEntries(byMonth.rows.map((r) => [r.month, r.source]));
+    const show = (m) => {
+      const rows = m ? byMonth.rows.filter((r) => r.month === m) : fun.rows;
+      $("#fun-cards").innerHTML = funCards({ rows });
+      $("#fun .stats-meta .faint").textContent = m ? `期間: ${m}` : `期間: ${fun.period}`;
+      $("#fun-month-note").textContent = m && src[m] === "後から判定"
+        ? "この月は今のルールで後から判定した値です（オッズは 11-09 まで murao、11-10 から自分で取った値。中穴は判定できません。条件をこの期間で決めたので良く出やすい）。" : "";
+      document.querySelectorAll("#fun-months .chip").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.m === (m || ""))));
+    };
+    $("#fun-months").innerHTML = [`<button class="chip" data-m="" aria-pressed="true">全期間</button>`,
+      ...months.map((m) => `<button class="chip" data-m="${esc(m)}" aria-pressed="false">${esc(m.replace(/^(\d+)-0?(\d+)$/, "$1年$2月"))}${src[m] === "後から判定" ? "*" : ""}</button>`)].join("");
+    $("#fun-months").addEventListener("click", (e) => {
+      const c = e.target.closest(".chip");
+      if (c) show(c.dataset.m || null);
+    });
+    const hm = location.hash.match(/^#fun-(\d{4}-\d{2})$/);       // stats.html#fun-2026-10 でその月を開く (共有用)
+    if (hm && months.includes(hm[1])) show(hm[1]);
+  }
   // stats.html#terrain のように、URL の # で開くブロックを指定できる (共有用)
   const target = decodeURIComponent(location.hash.slice(1));
   if (target && document.getElementById(target)) {
@@ -920,13 +944,16 @@ async function pageStats() {
   }
 }
 
-function statsBlock(f, isSummary, isFun = false) {
+function statsBlock(f, isSummary, isFun = false, byMonth = null) {
   const meta = `<div class="stats-meta">
       ${f.description ? `<p>${esc(f.description)}</p>` : ""}
       <p class="faint">期間: ${esc(f.period)}</p>
       ${f.note && !isSummary ? `<p>${esc(f.note)}</p>` : ""}
     </div>`;
-  const table = isSummary ? summaryCards(f) : isFun ? funCards(f) : f.id === "fun_daily" ? "" : statsTable(f);   // 日付ごとの資金はグラフだけ
+  const funMonths = byMonth?.rows?.length
+    ? `<div class="chips" id="fun-months"></div><p class="muted small" id="fun-month-note"></p>` : "";
+  const table = isSummary ? summaryCards(f) : isFun ? `${funMonths}<div id="fun-cards">${funCards(f)}</div>`
+    : f.id === "fun_daily" ? "" : statsTable(f);   // 日付ごとの資金はグラフだけ
   const charts = (f.charts || []).map((c) => (c.unit === "yen" ? (c.type === "line" ? yenLineChart(f, c) : barChart(f, c)) : lineChart(f, c))).join("");
   const findings = "";                                       // 「読み取れたこと」は出さない (2026-11-15)
   const sup = (f.superseded || []).map((x) => `<div class="superseded"><b>訂正</b> ${esc(x)}</div>`).join("");
