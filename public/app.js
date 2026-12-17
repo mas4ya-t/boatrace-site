@@ -917,11 +917,12 @@ async function pageStats() {
   main.innerHTML = html;
   const fun = files[ids.indexOf("fun")];
   if (fun && byMonth?.rows?.length) {
-    const months = [...new Set(byMonth.rows.map((r) => r.month))];
+    const months = [...new Set(byMonth.rows.map((r) => r.month))].filter((m) => m !== "all");
+    const allRows = byMonth.rows.filter((r) => r.month === "all");   // 全期間 = 後から判定した月 + 当日の記録
     const show = (m) => {
-      const rows = m ? byMonth.rows.filter((r) => r.month === m) : fun.rows;
+      const rows = m ? byMonth.rows.filter((r) => r.month === m) : allRows.length ? allRows : fun.rows;
       $("#fun-cards").innerHTML = funCards({ rows });
-      $("#fun .stats-meta .faint").textContent = m ? `期間: ${m}` : `期間: ${fun.period}`;
+      $("#fun .stats-meta .faint").textContent = m ? `期間: ${m}` : `期間: ${allRows.length ? byMonth.period : fun.period}`;
       document.querySelectorAll("#fun-months .chip").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.m === (m || ""))));
     };
     $("#fun-months").innerHTML = [`<button class="chip" data-m="" aria-pressed="true">全期間</button>`,
@@ -930,6 +931,7 @@ async function pageStats() {
       const c = e.target.closest(".chip");
       if (c) show(c.dataset.m || null);
     });
+    show(null);
     const hm = location.hash.match(/^#fun-(\d{4}-\d{2})$/);       // stats.html#fun-2026-10 でその月を開く (共有用)
     if (hm && months.includes(hm[1])) show(hm[1]);
   }
